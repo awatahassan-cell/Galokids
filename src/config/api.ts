@@ -2,7 +2,7 @@
 const rawEnvUrl = (import.meta as any).env?.VITE_API_URL || (import.meta as any).env?.VITE_API_BASE;
 
 /** The live shop's API. */
-const PRODUCTION_API = 'https://galo.prodental.dev/API/api';
+const PRODUCTION_API = 'https://galokids.com/API/api';
 
 const isLocalhost =
   typeof window !== 'undefined' &&

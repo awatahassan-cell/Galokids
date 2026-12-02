@@ -37,12 +37,12 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       proxy: {
         '/api': {
-          target: 'https://galo.prodental.dev/API/api',
+          target: 'https://galokids.com/API/api',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ''),
         },
         '/API/api': {
-          target: 'https://galo.prodental.dev/API/api',
+          target: 'https://galokids.com/API/api',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/API\/api/, ''),
         },

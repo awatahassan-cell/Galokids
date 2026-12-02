@@ -5,6 +5,9 @@
     RewriteEngine On
     RewriteBase /
 
+    # Never rewrite /API requests to the SPA
+    RewriteRule ^API(/|$) - [L]
+
     # Serve real files/directories as-is (assets, /API backend, etc.)
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d

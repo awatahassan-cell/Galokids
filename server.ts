@@ -5,12 +5,12 @@ import cors from 'cors';
 
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
-const TARGET_API_BASE = 'https://galo.prodental.dev/API/api';
+const TARGET_API_BASE = 'https://galokids.com/API/api';
 
 app.use(cors());
 app.use(express.json());
 
-// Proxy /API/api and /api requests to https://galo.prodental.dev/API/api
+// Proxy /API/api and /api requests to https://galokids.com/API/api
 app.use(['/API/api', '/api'], async (req, res) => {
   try {
     const targetUrl = `${TARGET_API_BASE}${req.url}`;
