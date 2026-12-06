@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Alert, ApiError, formatIQD, GOVERNORATES, isValidPhone, normalizePhone, orders, shop } from '@galokids/core';
 import { Empty, Eyebrow, MediaWash, PageWash, PrimaryButton, TabBar } from '@/components/ui';
+import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { Select } from '@/components/Select';
 import { useAccount } from '@/state/useAccount';
@@ -276,8 +277,11 @@ export default function BasketScreen() {
       <PageWash />
 
       <View style={styles.head}>
-        <Text style={styles.headLine}>{basket.itemCount} بەرهەم</Text>
-        <Text style={styles.headTitle}>سەبەتەی کڕینەکەم</Text>
+        <BackButton />
+        <View style={styles.headText}>
+          <Text style={styles.headLine}>{basket.itemCount} بەرهەم</Text>
+          <Text style={styles.headTitle}>سەبەتەی کڕینەکەم</Text>
+        </View>
       </View>
 
       <FlatList
@@ -563,7 +567,8 @@ const styles = StyleSheet.create({
   limitNote: { ...typography.tiny, color: colors.sunnyText, textAlign: 'right' },
   screen: { flex: 1, backgroundColor: colors.background },
 
-  head: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, alignItems: 'flex-end' },
+  head: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
+  headText: { flex: 1, alignItems: 'flex-end' },
   headTitle: { ...typography.display, color: colors.text },
   headLine: { ...typography.tiny, color: colors.textMuted },
 

@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { TextInput as NativeTextInput, type TextInputProps } from 'react-native';
+import { Platform, TextInput as NativeTextInput, type TextInputProps } from 'react-native';
 
 /**
  * A text box for a right-to-left app.
@@ -28,7 +28,9 @@ export const TextInput = forwardRef<NativeTextInput, TextInputProps>((props, ref
       {...props}
       // A left-to-right box would otherwise start at its left edge; `end` puts
       // the digits against the right edge like every other field in the form.
-      style={latin ? [props.style, { textAlign: 'end' as never }] : props.style}
+      // `end` exists only on the web; on a phone it is not a value, the style falls
+      // back to the left edge and the number sits on the wrong side of the box.
+      style={latin ? [props.style, { textAlign: (Platform.OS === 'web' ? 'end' : 'right') as never }] : props.style}
     />
   );
 });

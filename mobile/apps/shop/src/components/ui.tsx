@@ -11,6 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { CircleAlert, WifiOff } from 'lucide-react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { ApiError, ORDER_STATUS_FLOW, orderStatusLabel, type OrderStatus } from '@galokids/core';
+import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { KidsIcon, type KidsIconName } from '@/components/KidsIcon';
 import { useBasket } from '@/state/useBasket';
@@ -69,12 +70,7 @@ export function Page({
       <PageWash />
 
       <View style={styles.header}>
-        {back && (
-          <Pressable style={styles.back} onPress={() => router.back()} hitSlop={8}>
-            {/* Pointing the way the language reads. */}
-            <Text style={styles.backMark}>→</Text>
-          </Pressable>
-        )}
+        {back && <BackButton />}
 
         <View style={styles.headerText}>
           <Text style={styles.title}>{title}</Text>
@@ -205,12 +201,14 @@ export function PrimaryButton({
   disabled,
   busy,
   tone = 'candy',
+  icon,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
   tone?: 'ink' | 'candy';
+  icon?: ReactNode;
 }) {
   return (
     <Button
@@ -218,6 +216,7 @@ export function PrimaryButton({
       onPress={onPress}
       disabled={disabled}
       loading={busy}
+      icon={icon}
       variant={tone === 'candy' ? 'primary' : 'dark'}
     />
   );

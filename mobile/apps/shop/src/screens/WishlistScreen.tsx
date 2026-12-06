@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Heart, Shirt } from 'lucide-react-native';
+import { Heart, Shirt, ShoppingBasket, Trash2 } from 'lucide-react-native';
 import { Image } from 'expo-image';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { catalogue, effectivePrice, formatIQD, type Product } from '@galokids/core';
+import { Alert, catalogue, effectivePrice, formatIQD, type Product } from '@galokids/core';
 import { Empty, MediaWash, PageWash, TabBar } from '@/components/ui';
-import { Button } from '@/components/Button';
+import { BackButton } from '@/components/BackButton';
 import { useQuickAdd } from '@/state/useQuickAdd';
 import { useWishlist, type WishlistEntry } from '@/state/useWishlist';
 import { colors, mediaWash, radius, shadow, spacing, typography } from '@/theme';
@@ -65,11 +65,7 @@ export default function WishlistScreen() {
       <PageWash />
 
       <View style={styles.header}>
-        {wishlist.count > 0 && (
-          <Pressable onPress={wishlist.clear} hitSlop={8} style={styles.clear}>
-            <Text style={styles.clearText}>سڕینەوەی هەمووی</Text>
-          </Pressable>
-        )}
+        <BackButton />
 
         <View style={styles.headerText}>
           <Text style={styles.title}>دڵخوازەکان</Text>
@@ -79,6 +75,23 @@ export default function WishlistScreen() {
               : 'لەسەر ئەم مۆبایلە پارێزراوە'}
           </Text>
         </View>
+
+        {wishlist.count > 0 && (
+          <Pressable
+            onPress={() =>
+              Alert.alert('سڕینەوەی هەموو دڵخوازەکان؟', 'هەموو ئەو بەرهەمانەی پاشەکەوتت کردووە لادەبرێن.', [
+                { text: 'نەخێر', style: 'cancel' },
+                { text: 'سڕینەوە', style: 'destructive', onPress: wishlist.clear },
+              ])
+            }
+            hitSlop={6}
+            style={({ pressed }) => [styles.clear, pressed && { opacity: 0.6 }]}
+            accessibilityRole="button"
+            accessibilityLabel="سڕینەوەی هەموو دڵخوازەکان"
+          >
+            <Trash2 size={19} color={colors.danger} />
+          </Pressable>
+        )}
       </View>
 
       {wishlist.count === 0 ? (
@@ -133,7 +146,7 @@ export default function WishlistScreen() {
                     {removed ? (
                       <Text style={styles.bad}>ئەم بەرهەمە لە فرۆشگا نەماوە</Text>
                     ) : !inStock ? (
-                      <Text style={styles.bad}>ئێستا تەواو بووە</Text>
+                      <Text style={styles.bad}>بەتەواوی فرۆشراوە</Text>
                     ) : changed ? (
                       <Text style={styles.changed}>نرخەکە گۆڕاوە</Text>
                     ) : null}
@@ -141,21 +154,33 @@ export default function WishlistScreen() {
                 </Pressable>
 
                 <View style={styles.actions}>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    label="بۆ سەبەتە"
-                    loading={quickAdd.addingId === entry.productId}
-                    disabled={!inStock || removed || (quickAdd.addingId != null && quickAdd.addingId !== entry.productId)}
-                    onPress={() => quickAdd.add(product ?? entry.productId)}
-                  />
-
                   <Pressable
-                    style={styles.drop}
+                    style={({ pressed }) => [styles.drop, pressed && { opacity: 0.6 }]}
                     onPress={() => wishlist.remove(entry.productId)}
                     hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel="لابردن لە دڵخوازەکان"
                   >
-                    <Text style={styles.dropText}>سڕینەوە</Text>
+                    <Trash2 size={18} color={colors.danger} />
+                  </Pressable>
+
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.addRound,
+                      (!inStock || removed) && styles.addRoundOff,
+                      pressed && { opacity: 0.8 },
+                    ]}
+                    disabled={!inStock || removed || quickAdd.addingId != null}
+                    onPress={() => quickAdd.add(product ?? entry.productId)}
+                    accessibilityRole="button"
+                    accessibilityLabel="زیادکردن بۆ سەبەتە"
+                    accessibilityState={{ busy: quickAdd.addingId === entry.productId }}
+                  >
+                    {quickAdd.addingId === entry.productId ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <ShoppingBasket size={21} color="#fff" />
+                    )}
                   </Pressable>
                 </View>
               </View>
@@ -183,8 +208,14 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, alignItems: 'flex-end' },
   title: { ...typography.display, color: colors.text, textAlign: 'right' },
   subtitle: { ...typography.tiny, color: colors.textMuted, textAlign: 'right' },
-  clear: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-  clearText: { ...typography.tiny, color: colors.danger },
+  clear: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    backgroundColor: colors.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   list: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   row: {
@@ -210,18 +241,28 @@ const styles = StyleSheet.create({
   bad: { ...typography.tiny, color: colors.danger },
   changed: { ...typography.tiny, color: colors.grapeText },
 
-  actions: { alignItems: 'center', gap: spacing.xs },
-  add: {
-    minHeight: 38,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.ink,
+  // Two round icon buttons stacked: the bin, and the basket.
+  actions: { alignItems: 'center', gap: spacing.sm },
+  drop: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.dangerSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addOff: { backgroundColor: colors.borderStrong },
-  addPressed: { transform: [{ scale: 0.97 }] },
-  addText: { color: '#fff', ...typography.tiny },
-  drop: { paddingVertical: spacing.xs, paddingHorizontal: spacing.sm },
-  dropText: { ...typography.tiny, color: colors.textFaint },
+  addRound: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    backgroundColor: '#D4557A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#D4557A',
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
+  },
+  addRoundOff: { opacity: 0.4 },
 });

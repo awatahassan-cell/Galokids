@@ -65,7 +65,7 @@ export function ProductCard({
 
   const badge = !inStock ? (
     <View style={[styles.badge, styles.badgeOut]}>
-      <Text style={styles.badgeText}>تەواو بووە</Text>
+      <Text style={styles.badgeText}>بەتەواوی فرۆشراوە</Text>
     </View>
   ) : discounted ? (
     <View style={styles.badge}>
@@ -198,7 +198,7 @@ export function ProductCard({
           >
             {inStock ? <Plus size={17} color={colors.ink} strokeWidth={2.4} /> : null}
             <Text style={[styles.outlineAddText, !inStock && { color: colors.textMuted }]}>
-              {inStock ? 'بۆ سەبەتە' : 'تەواو بووە'}
+              {inStock ? 'بۆ سەبەتە' : 'بەتەواوی فرۆشراوە'}
             </Text>
           </Pressable>
         </View>

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Heart, Share2, Shirt } from 'lucide-react-native';
-import { FlatList, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Heart, ShoppingBasket, Share2, Shirt } from 'lucide-react-native';
+import { Animated, FlatList, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { TextInput } from '@/components/TextInput';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -15,6 +16,7 @@ import {
   type ProductReview,
   type ProductVariation,
 } from '@galokids/core';
+import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { ProductCard } from '@/components/ProductCard';
 import { Eyebrow, Loading, MediaWash, PageWash, Problem } from '@/components/ui';
@@ -46,13 +48,21 @@ export default function ProductScreen() {
   const wishlist = useWishlist();
   const { user } = useAccount();
 
+  // The photo is a header that folds as the page scrolls: from nearly square
+  // down to a strip that stays pinned under the buttons, so the garment is
+  // never scrolled out of sight while its sizes and details are read.
+  const { width } = useWindowDimensions();
+  const heroMax = Math.min(Math.round(width), 460);
+  const heroMin = 220;
+  const range = heroMax - heroMin;
+  const scrollY = useRef(new Animated.Value(0)).current;
+
   const [product, setProduct] = useState<Product | null>(null);
   // Colour and size are picked separately, the way the website asks, and the
   // variation is whichever piece that pair names.
   const [color, setColor] = useState<string | null>(null);
   const [size, setSize] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [mediaWidth, setMediaWidth] = useState(0);
   const [photo, setPhoto] = useState(0);
   const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [related, setRelated] = useState<Product[]>([]);
@@ -121,13 +131,15 @@ export default function ProductScreen() {
 
   const options = product.variations ?? [];
   const colorsList = [...new Set(options.map(v => v.color).filter((c): c is string => !!c))];
+  // Sizes in order of size ("1-2" before "10-11"), not the order they were typed in.
+  const bySize = (a: string, b: string) => (parseFloat(a) || 0) - (parseFloat(b) || 0) || a.localeCompare(b);
   const sizesList = [
     ...new Set(
       (colorsList.length > 0 && color ? options.filter(v => v.color === color) : options)
         .map(v => v.size)
         .filter((z): z is string => !!z)
     ),
-  ];
+  ].sort(bySize);
 
   // The piece the two choices name. A product with no colours (or no sizes)
   // is matched on the one that exists; one with a single variation is that.
@@ -140,7 +152,7 @@ export default function ProductScreen() {
             (sizesList.length === 0 || (v.size ?? null) === size)
         ) ?? null);
 
-  const sizesAll = [...new Set(options.map(v => v.size).filter((z): z is string => !!z))];
+  const sizesAll = [...new Set(options.map(v => v.size).filter((z): z is string => !!z))].sort(bySize);
   const stockOf = (c: string | null, z: string | null) =>
     options.find(v => (colorsList.length === 0 || v.color === c) && (v.size ?? null) === z)?.stock_quantity ?? 0;
 
@@ -177,68 +189,14 @@ export default function ProductScreen() {
     <View style={styles.screen}>
       <PageWash />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <MediaWash
-          wash={mediaWash(product.id)}
-          style={styles.media}
-        >
-          <View style={StyleSheet.absoluteFill} onLayout={e => setMediaWidth(e.nativeEvent.layout.width)}>
-            {photos.length > 0 && mediaWidth > 0 ? (
-              <FlatList
-                data={photos}
-                horizontal
-                pagingEnabled
-                inverted
-                keyExtractor={uri => uri}
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={e =>
-                  setPhoto(Math.round(e.nativeEvent.contentOffset.x / mediaWidth))
-                }
-                getItemLayout={(_, index) => ({ length: mediaWidth, offset: mediaWidth * index, index })}
-                renderItem={({ item }) => (
-                  <Image source={{ uri: item }} style={{ width: mediaWidth, height: '100%' }} contentFit="cover" />
-                )}
-              />
-            ) : (
-              <View style={styles.placeholder}>
-                <Shirt size={56} color={colors.textMuted} strokeWidth={1.4} />
-              </View>
-            )}
-          </View>
-
-          {photos.length > 1 && (
-            <View style={styles.dots} pointerEvents="none">
-              {photos.map((uri, index) => (
-                <View key={uri} style={[styles.dot, index === photo && styles.dotOn]} />
-              ))}
-            </View>
-          )}
-
-          <Pressable style={styles.back} onPress={() => router.back()} hitSlop={8}>
-            <ArrowRight size={21} strokeWidth={2} color={colors.text} />
-          </Pressable>
-
-          <Pressable
-            style={styles.heart}
-            onPress={() => wishlist.toggle(product)}
-            accessibilityRole="button"
-            accessibilityLabel={saved ? 'لابردن لە دڵخوازەکان' : 'زیادکردن بۆ دڵخوازەکان'}
-          >
-            <Heart size={21} strokeWidth={2} color={saved ? colors.brandDeep : colors.text} fill={saved ? colors.brandDeep : 'none'} />
-          </Pressable>
-
-          <Pressable style={styles.share} onPress={share} accessibilityRole="button" accessibilityLabel="هاوبەشکردن">
-            <Share2 size={20} strokeWidth={2} color={colors.text} />
-          </Pressable>
-
-          {discounted && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>داشکانی %{off}</Text>
-            </View>
-          )}
-        </MediaWash>
-
+      <Animated.ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: heroMax - 28 }]}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
+      >
         <View style={styles.sheet}>
+          <View style={styles.grabber} />
           <Text style={styles.name}>{product.name_ku || product.name}</Text>
 
           <View style={styles.priceRow}>
@@ -259,7 +217,7 @@ export default function ProductScreen() {
               ]}
             >
               {soldOut
-                ? 'تەواو بووە'
+                ? 'بەتەواوی فرۆشراوە'
                 : lowStock
                   ? `تەنیا ${chosen!.stock_quantity} دانە ماوە`
                   : needsChoice
@@ -270,7 +228,10 @@ export default function ProductScreen() {
 
           {colorsList.length > 0 ? (
             <View style={styles.optionsBlock}>
-              <Eyebrow>ڕەنگ{color ? `: ${color}` : ''}</Eyebrow>
+              <View style={styles.optionHead}>
+                <Eyebrow>ڕەنگ</Eyebrow>
+                {color ? <Text style={styles.optionValue}>{color}</Text> : null}
+              </View>
 
               <View style={styles.options}>
                 {colorsList.map(c => {
@@ -370,7 +331,118 @@ export default function ProductScreen() {
             />
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {/* The folding photo. Above the scroll content so the page slides under
+          it; its bottom corners are rounded so it reads as a card, not a cut. */}
+      <Animated.View
+        style={[
+          styles.hero,
+          { height: scrollY.interpolate({ inputRange: [0, range], outputRange: [heroMax, heroMin], extrapolate: 'clamp' }) },
+        ]}
+      >
+        <MediaWash wash={mediaWash(product.id)} style={StyleSheet.absoluteFill}>
+          <Animated.View
+            style={{
+              width,
+              height: heroMax,
+              transform: [
+                {
+                  translateY: scrollY.interpolate({
+                    inputRange: [-200, 0, range],
+                    outputRange: [0, 0, -range * 0.4],
+                    extrapolate: 'clamp',
+                  }),
+                },
+                // Pulled down past the top, the photo grows instead of leaving a gap.
+                {
+                  scale: scrollY.interpolate({ inputRange: [-200, 0], outputRange: [1.25, 1], extrapolate: 'clamp' }),
+                },
+              ],
+            }}
+          >
+            {photos.length > 0 ? (
+              <FlatList
+                data={photos}
+                horizontal
+                pagingEnabled
+                inverted
+                keyExtractor={uri => uri}
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={e => setPhoto(Math.round(e.nativeEvent.contentOffset.x / width))}
+                getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+                renderItem={({ item }) => (
+                  <Image source={{ uri: item }} style={{ width, height: heroMax }} contentFit="cover" />
+                )}
+              />
+            ) : (
+              <View style={styles.placeholder}>
+                <Shirt size={56} color={colors.textMuted} strokeWidth={1.4} />
+              </View>
+            )}
+          </Animated.View>
+        </MediaWash>
+
+        {/* Name and price come up over the strip once the big photo has folded. */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.heroTitleWrap,
+            { opacity: scrollY.interpolate({ inputRange: [range * 0.55, range], outputRange: [0, 1], extrapolate: 'clamp' }) },
+          ]}
+        >
+          <LinearGradient colors={['rgba(43,45,66,0)', 'rgba(43,45,66,0.78)']} style={StyleSheet.absoluteFill} />
+          <Text style={styles.heroName} numberOfLines={1}>
+            {product.name_ku || product.name}
+          </Text>
+          <Text style={styles.heroPrice}>{formatIQD(price)}</Text>
+        </Animated.View>
+
+        {photos.length > 1 && (
+          <Animated.View
+            style={[
+              styles.dots,
+              { opacity: scrollY.interpolate({ inputRange: [0, range * 0.4], outputRange: [1, 0], extrapolate: 'clamp' }) },
+            ]}
+            pointerEvents="none"
+          >
+            {photos.map((uri, index) => (
+              <View key={uri} style={[styles.dot, index === photo && styles.dotOn]} />
+            ))}
+          </Animated.View>
+        )}
+
+        {discounted && (
+          <Animated.View
+            style={[
+              styles.badge,
+              { opacity: scrollY.interpolate({ inputRange: [0, range * 0.4], outputRange: [1, 0], extrapolate: 'clamp' }) },
+            ]}
+          >
+            <Text style={styles.badgeText}>-{off}%</Text>
+          </Animated.View>
+        )}
+      </Animated.View>
+
+      {/* The three buttons stay put over the photo, folded or not. */}
+      <View style={styles.topBar} pointerEvents="box-none">
+        <BackButton onDark />
+
+        <View style={styles.topActions}>
+          <Pressable
+            style={styles.roundButton}
+            onPress={() => wishlist.toggle(product)}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? 'لابردن لە دڵخوازەکان' : 'زیادکردن بۆ دڵخوازەکان'}
+          >
+            <Heart size={21} strokeWidth={2} color={saved ? colors.brandDeep : colors.text} fill={saved ? colors.brandDeep : 'none'} />
+          </Pressable>
+
+          <Pressable style={styles.roundButton} onPress={share} accessibilityRole="button" accessibilityLabel="هاوبەشکردن">
+            <Share2 size={20} strokeWidth={2} color={colors.text} />
+          </Pressable>
+        </View>
+      </View>
 
       <View style={styles.footer}>
         <View style={styles.footerPrice}>
@@ -382,12 +454,13 @@ export default function ProductScreen() {
           style={styles.addButton}
           variant="primary"
           loading={adding}
+          icon={soldOut || allInBasket || needsChoice ? undefined : <ShoppingBasket size={20} color="#fff" />}
           disabled={needsChoice || soldOut || allInBasket}
           label={
             adding
               ? 'زیاد دەکرێت…'
               : soldOut
-                ? 'تەواو بووە'
+                ? 'بەتەواوی فرۆشراوە'
                 : allInBasket
                   ? 'هەموویان لە سەبەتەدان'
                   : needsChoice
@@ -418,7 +491,7 @@ function Fact({ label, value, ltr }: { label: string; value: string; ltr?: boole
   return (
     <View style={styles.fact}>
       <Text style={styles.factLabel}>{label}</Text>
-      <Text style={styles.factValue} numberOfLines={2}>
+      <Text style={styles.factValue}>
         {ltr ? `\u200E${value}` : value}
       </Text>
     </View>
@@ -576,30 +649,46 @@ const styles = StyleSheet.create({
   // otherwise it stopped at its own height and the page showed beneath it.
   content: { flexGrow: 1 },
 
-  media: { width: '100%', aspectRatio: 1 },
   image: { width: '100%', height: '100%' },
 
-  back: {
+  // The folding photo, pinned to the top; the page scrolls beneath it.
+  hero: {
     position: 'absolute',
-    top: spacing.xl + spacing.sm,
-    insetInlineEnd: spacing.lg,
-    width: 42,
-    height: 42,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadow.card,
+    top: 0,
+    left: 0,
+    right: 0,
+    overflow: 'hidden',
+    borderBottomLeftRadius: radius.xl,
+    borderBottomRightRadius: radius.xl,
+    backgroundColor: colors.background,
   },
-  backMark: { fontSize: 18, color: colors.text },
-
-  heart: {
+  heroTitleWrap: {
     position: 'absolute',
-    top: spacing.xl + spacing.sm,
-    insetInlineStart: spacing.lg,
-    width: 42,
-    height: 42,
-    borderRadius: radius.md,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xxl,
+    paddingBottom: spacing.md,
+    alignItems: 'flex-end',
+  },
+  heroName: { ...typography.title, color: '#fff', textAlign: 'right' },
+  heroPrice: { ...typography.price, color: '#fff', textAlign: 'right' },
+
+  topBar: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.lg,
+    right: spacing.lg,
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  topActions: { flexDirection: 'row', gap: spacing.sm },
+  roundButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
     backgroundColor: 'rgba(255,255,255,0.95)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -608,18 +697,28 @@ const styles = StyleSheet.create({
 
   badge: {
     position: 'absolute',
-    bottom: spacing.xl,
+    bottom: spacing.xl + spacing.sm,
     insetInlineStart: spacing.lg,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.brandText,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: 4,
+    paddingVertical: 3,
   },
-  badgeText: { color: '#fff', fontSize: 11, fontFamily: fonts.bold, lineHeight: 17 },
+  badgeText: { color: '#fff', fontSize: 13, fontFamily: fonts.bold, lineHeight: 19 },
+
+  grabber: {
+    alignSelf: 'center',
+    width: 44,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.borderStrong,
+    marginBottom: spacing.sm,
+  },
+  optionHead: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
+  optionValue: { ...typography.small, color: colors.text, fontFamily: fonts.bold },
 
   // Lifted over the photo, the way the website's product panel sits.
   sheet: {
-    marginTop: -spacing.xl,
     backgroundColor: colors.surface,
     borderTopStartRadius: radius.xl,
     borderTopEndRadius: radius.xl,
@@ -692,26 +791,15 @@ const styles = StyleSheet.create({
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   dots: {
     position: 'absolute',
-    bottom: spacing.xl + spacing.sm,
-    alignSelf: 'center',
+    bottom: spacing.xl,
+    left: 0,
+    right: 0,
+    justifyContent: 'center',
     flexDirection: 'row',
     gap: 6,
   },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.6)' },
   dotOn: { width: 18, backgroundColor: '#fff' },
-  share: {
-    position: 'absolute',
-    top: spacing.xl + spacing.sm,
-    insetInlineStart: spacing.lg + 42 + spacing.sm,
-    width: 42,
-    height: 42,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadow.card,
-  },
-
   swatchWrap: {
     width: 42,
     height: 42,
@@ -811,6 +899,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  factLabel: { ...typography.small, color: colors.textMuted },
-  factValue: { ...typography.small, color: colors.text, fontFamily: fonts.bold, flexShrink: 1, textAlign: 'left', writingDirection: 'rtl' },
+  factLabel: { ...typography.small, color: colors.textMuted, flexShrink: 0 },
+  factValue: { ...typography.small, color: colors.text, fontFamily: fonts.bold, flex: 1, textAlign: 'left' },
 });

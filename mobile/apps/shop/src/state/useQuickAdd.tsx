@@ -85,7 +85,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         const sellable = options.filter(v => v.stock_quantity > 0);
 
         if (options.length === 0) put(product, null);
-        else if (sellable.length === 0) setNotice({ text: 'ئێستا تەواو بووە.', bad: true });
+        else if (sellable.length === 0) setNotice({ text: 'بەتەواوی فرۆشراوە.', bad: true });
         // One piece left: nothing to choose.
         else if (sellable.length === 1) put(product, sellable[0]!);
         // Several: ask here, in place, rather than sending the shopper to the

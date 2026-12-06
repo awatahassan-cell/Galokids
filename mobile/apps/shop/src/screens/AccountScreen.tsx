@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { BackButton } from '@/components/BackButton';
 import { KidsIcon, type KidsIconName } from '@/components/KidsIcon';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -40,6 +41,10 @@ export default function AccountScreen() {
       <PageWash />
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <View style={styles.topRow}>
+          <BackButton />
+        </View>
+
         <View style={styles.identity}>
           {user ? (
             <View style={styles.avatar}>
@@ -167,6 +172,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     ...shadow.card,
   },
+  topRow: { flexDirection: 'row-reverse' },
   avatar: {
     width: 76,
     height: 76,

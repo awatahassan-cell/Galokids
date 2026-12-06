@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { KeyRound, ShoppingBag } from 'lucide-react-native';
+import { KeyRound, PackageSearch, ShoppingBag } from 'lucide-react-native';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatDateTime, formatIQD, orders, type Order } from '@galokids/core';
+import { BackButton } from '@/components/BackButton';
 import { Empty, Loading, PageWash, Problem, StatusPill, TabBar } from '@/components/ui';
 import { useAccount } from '@/state/useAccount';
 import { colors, radius, shadow, spacing, typography } from '@/theme';
@@ -143,14 +144,22 @@ function Header({ title, subtitle }: { title: string; subtitle?: string }) {
 
   return (
     <View style={styles.header}>
-      <Pressable style={styles.track} onPress={() => router.push('/track')} hitSlop={8}>
-        <Text style={styles.trackText}>شوێنکەوتن</Text>
-      </Pressable>
+      <BackButton />
 
       <View style={styles.headerText}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
+
+      <Pressable
+        style={styles.track}
+        onPress={() => router.push('/track')}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="شوێنکەوتنی داواکاری"
+      >
+        <PackageSearch size={20} color={colors.brandText} />
+      </Pressable>
     </View>
   );
 }
@@ -170,9 +179,10 @@ const styles = StyleSheet.create({
   title: { ...typography.display, color: colors.text, textAlign: 'right' },
   subtitle: { ...typography.tiny, color: colors.textMuted, textAlign: 'right' },
   track: {
-    minHeight: 34,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     backgroundColor: colors.brandSoft,
     borderWidth: 1,

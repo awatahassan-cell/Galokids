@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { SlidersHorizontal } from 'lucide-react-native';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { TextInput } from '@/components/TextInput';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -122,9 +123,12 @@ export default function ProductsScreen() {
         accessibilityRole="button"
         accessibilityLabel="فلتەر و ڕیزکردن"
       >
-        <Text style={[styles.filterText, activeFilterCount(filters) > 0 && styles.filterTextOn]}>
-          {activeFilterCount(filters) > 0 ? `فلتەر · ${activeFilterCount(filters)}` : 'فلتەر'}
-        </Text>
+        <SlidersHorizontal size={20} color={activeFilterCount(filters) > 0 ? '#fff' : colors.text} />
+        {activeFilterCount(filters) > 0 ? (
+          <View style={styles.filterCount}>
+            <Text style={styles.filterCountText}>{activeFilterCount(filters)}</Text>
+          </View>
+        ) : null}
       </Pressable>
 
       <View style={styles.searchWrap}>
@@ -245,8 +249,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   filterBtn: {
-    minHeight: TOUCH_TARGET,
-    paddingHorizontal: spacing.lg,
+    width: TOUCH_TARGET + 2,
+    height: TOUCH_TARGET + 2,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -256,8 +260,21 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   filterBtnOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  filterText: { ...typography.small, color: colors.text, fontFamily: fonts.bold },
-  filterTextOn: { color: '#fff' },
+  filterCount: {
+    position: 'absolute',
+    top: -6,
+    insetInlineEnd: -4,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.brandText,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: colors.background,
+  },
+  filterCountText: { color: '#fff', fontSize: 11, fontFamily: fonts.bold, lineHeight: 15 },
   activeRow: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.sm,
@@ -273,7 +290,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: TOUCH_TARGET,
+    minHeight: TOUCH_TARGET + 2,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: 1,

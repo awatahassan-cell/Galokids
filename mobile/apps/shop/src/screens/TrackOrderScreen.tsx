@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Search } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { TextInput } from '@/components/TextInput';
 import {
@@ -107,7 +108,7 @@ export default function TrackOrderScreen() {
 
         {problem && <Text style={styles.problem}>{problem}</Text>}
 
-        <PrimaryButton label="گەڕان" onPress={look} busy={busy} />
+        <PrimaryButton label="گەڕان بۆ داواکاری" onPress={look} busy={busy} icon={<Search size={20} color="#fff" strokeWidth={2.4} />} />
       </View>
 
       {found && (
