@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { catalogue, effectivePrice, formatIQD, type Product } from '@galokids/core';
 import { Empty, MediaWash, PageWash, TabBar } from '@/components/ui';
+import { Button } from '@/components/Button';
 import { useQuickAdd } from '@/state/useQuickAdd';
 import { useWishlist, type WishlistEntry } from '@/state/useWishlist';
 import { colors, mediaWash, radius, shadow, spacing, typography } from '@/theme';
@@ -140,17 +141,14 @@ export default function WishlistScreen() {
                 </Pressable>
 
                 <View style={styles.actions}>
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.add,
-                      (!inStock || removed) && styles.addOff,
-                      pressed && styles.addPressed,
-                    ]}
-                    disabled={!inStock || removed}
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    label="بۆ سەبەتە"
+                    loading={quickAdd.addingId === entry.productId}
+                    disabled={!inStock || removed || (quickAdd.addingId != null && quickAdd.addingId !== entry.productId)}
                     onPress={() => quickAdd.add(product ?? entry.productId)}
-                  >
-                    <Text style={styles.addText}>بۆ سەبەتە</Text>
-                  </Pressable>
+                  />
 
                   <Pressable
                     style={styles.drop}

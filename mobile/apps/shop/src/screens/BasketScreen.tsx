@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Alert, ApiError, formatIQD, GOVERNORATES, isValidPhone, normalizePhone, orders, shop } from '@galokids/core';
 import { Empty, Eyebrow, MediaWash, PageWash, PrimaryButton, TabBar } from '@/components/ui';
+import { Button } from '@/components/Button';
 import { Select } from '@/components/Select';
 import { useAccount } from '@/state/useAccount';
 import { useBasket, type BasketLine } from '@/state/useBasket';
@@ -349,13 +350,14 @@ export default function BasketScreen() {
               {!coupon && (
                 <View style={styles.couponBlock}>
                   <View style={styles.couponRow}>
-                    <Pressable
-                      style={[styles.couponBtn, (couponBusy || !couponInput.trim()) && { opacity: 0.45 }]}
+                    <Button
+                      size="sm"
+                      variant="dark"
+                      label="بەکاربێنە"
+                      loading={couponBusy}
+                      disabled={!couponInput.trim()}
                       onPress={applyCoupon}
-                      disabled={couponBusy || !couponInput.trim()}
-                    >
-                      <Text style={styles.couponBtnText}>{couponBusy ? '…' : 'بەکاربێنە'}</Text>
-                    </Pressable>
+                    />
                     <TextInput
                       style={[styles.input, styles.couponInput]}
                       placeholder="کۆدی داشکاندن"

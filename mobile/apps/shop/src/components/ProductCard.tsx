@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Heart, Plus, Shirt } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colorHex, effectivePrice, formatIQD, type Product } from '@galokids/core';
 import { MediaWash } from '@/components/ui';
 import { useQuickAdd } from '@/state/useQuickAdd';
@@ -100,13 +100,18 @@ export function ProductCard({
         !inStock && styles.fabOff,
         pressed && styles.pressedSoft,
       ]}
-      disabled={!inStock}
+      disabled={!inStock || quickAdd.addingId != null}
       onPress={() => quickAdd.add(product)}
       hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel="زیادکردن بۆ سەبەتە"
+      accessibilityState={{ busy: quickAdd.addingId === product.id }}
     >
-      <Plus size={22} color={onDark ? colors.ink : '#fff'} strokeWidth={2.6} />
+      {quickAdd.addingId === product.id ? (
+        <ActivityIndicator size="small" color={onDark ? colors.ink : '#fff'} />
+      ) : (
+        <Plus size={22} color={onDark ? colors.ink : '#fff'} strokeWidth={2.6} />
+      )}
     </Pressable>
   );
 
@@ -292,10 +297,14 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.pill,
-    backgroundColor: colors.ink,
+    backgroundColor: '#D4557A',
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow.raised,
+    shadowColor: '#D4557A',
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
   },
   fabLight: { backgroundColor: '#fff' },
   fabOff: { opacity: 0.4 },

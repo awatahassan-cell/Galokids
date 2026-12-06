@@ -15,6 +15,7 @@ import {
   type ProductReview,
   type ProductVariation,
 } from '@galokids/core';
+import { Button } from '@/components/Button';
 import { ProductCard } from '@/components/ProductCard';
 import { Eyebrow, Loading, MediaWash, PageWash, Problem } from '@/components/ui';
 import { useAccount } from '@/state/useAccount';
@@ -50,6 +51,7 @@ export default function ProductScreen() {
   // variation is whichever piece that pair names.
   const [color, setColor] = useState<string | null>(null);
   const [size, setSize] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [mediaWidth, setMediaWidth] = useState(0);
   const [photo, setPhoto] = useState(0);
   const [reviews, setReviews] = useState<ProductReview[]>([]);
@@ -376,30 +378,37 @@ export default function ProductScreen() {
           <Text style={styles.footerValue}>{formatIQD(price)}</Text>
         </View>
 
-        <Pressable
-          style={({ pressed }) => [
-            styles.add,
-            (needsChoice || soldOut || allInBasket) && styles.addOff,
-            pressed && styles.addPressed,
-          ]}
+        <Button
+          style={styles.addButton}
+          variant="primary"
+          loading={adding}
           disabled={needsChoice || soldOut || allInBasket}
+          label={
+            adding
+              ? 'زیاد دەکرێت…'
+              : soldOut
+                ? 'تەواو بووە'
+                : allInBasket
+                  ? 'هەموویان لە سەبەتەدان'
+                  : needsChoice
+                    ? 'ڕەنگ و قەبارە هەڵبژێرە'
+                    : 'زیادکردن بۆ سەبەتە'
+          }
           onPress={() => {
             // Nothing added means the basket already holds every piece the shop
-            // has of this size; the note below says so. Going on to the basket
-            // would look like it worked.
-            if (basket.add(product, chosen) > 0) router.push('/basket');
+            // has of this size; the label says so. Going on to the basket would
+            // look like it worked.
+            if (basket.add(product, chosen) > 0) {
+              // A beat of "adding…" before the basket opens, so the tap is seen
+              // to have done something.
+              setAdding(true);
+              setTimeout(() => {
+                setAdding(false);
+                router.push('/basket');
+              }, 450);
+            }
           }}
-        >
-          <Text style={styles.addText}>
-            {soldOut
-              ? 'تەواو بووە'
-              : allInBasket
-                ? 'هەموویان لە سەبەتەدان'
-                : needsChoice
-                ? 'ڕەنگ و قەبارە هەڵبژێرە'
-                : 'زیادکردن بۆ سەبەتە'}
-          </Text>
-        </Pressable>
+        />
       </View>
     </View>
   );
@@ -541,9 +550,7 @@ function ReviewsBlock({
             textAlign="right"
           />
 
-          <Pressable style={[styles.reviewSend, busy && { opacity: 0.6 }]} onPress={send} disabled={busy}>
-            <Text style={styles.reviewSendText}>{busy ? '…' : 'ناردن'}</Text>
-          </Pressable>
+          <Button label={busy ? 'دەنێردرێت…' : 'ناردن'} onPress={send} loading={busy} variant="primary" />
         </View>
       )}
 
@@ -680,18 +687,7 @@ const styles = StyleSheet.create({
   footerLow: { ...typography.tiny, color: colors.sunnyText },
   footerLabel: { ...typography.tiny, color: colors.textMuted },
   footerValue: { ...typography.title, color: colors.text },
-  add: {
-    flex: 1,
-    minHeight: TOUCH_TARGET + 4,
-    borderRadius: radius.md,
-    backgroundColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadow.card,
-  },
-  addOff: { backgroundColor: colors.borderStrong },
-  addPressed: { transform: [{ scale: 0.98 }] },
-  addText: { color: '#fff', ...typography.heading },
+  addButton: { flex: 1 },
 
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   dots: {

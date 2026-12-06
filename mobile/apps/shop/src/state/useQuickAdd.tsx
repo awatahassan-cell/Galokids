@@ -19,6 +19,8 @@ import { colors, fonts, radius, shadow, spacing, typography } from '@/theme';
 interface QuickAdd {
   /** Pass a product, or just its id when only that is known (it is fetched). */
   add: (product: Product | number) => Promise<void>;
+  /** The product an add is in flight for (its size sheet or fetch), or null. */
+  addingId: number | null;
 }
 
 const QuickAddContext = createContext<QuickAdd | null>(null);
@@ -30,6 +32,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   const [picking, setPicking] = useState<Product | null>(null);
   const [notice, setNotice] = useState<{ text: string; bad?: boolean; basket?: boolean } | null>(null);
   const busy = useRef(false);
+  const [addingId, setAddingId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!notice) return;
@@ -54,6 +57,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
     async (input: Product | number) => {
       if (busy.current) return;
       busy.current = true;
+      setAddingId(typeof input === 'number' ? input : input.id);
 
       try {
         let product: Product;
@@ -89,12 +93,13 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         else setPicking(product);
       } finally {
         busy.current = false;
+        setAddingId(null);
       }
     },
     [put]
   );
 
-  const value = useMemo(() => ({ add }), [add]);
+  const value = useMemo(() => ({ add, addingId }), [add, addingId]);
 
   return (
     <QuickAddContext.Provider value={value}>

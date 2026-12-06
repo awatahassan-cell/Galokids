@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TextInput } from '@/components/TextInput';
 import { colorHex } from '@galokids/core';
+import { Button } from '@/components/Button';
 import { colors, fonts, radius, spacing, TOUCH_TARGET, typography } from '@/theme';
 
 /**
@@ -179,16 +180,15 @@ export function FilterSheet({
             )}
           </ScrollView>
 
-          <Pressable
+          <Button
             style={styles.apply}
+            variant="primary"
+            label="پیشاندانی بەرهەمەکان"
             onPress={() => {
               onApply(draft);
               onClose();
             }}
-            accessibilityRole="button"
-          >
-            <Text style={styles.applyText}>پیشاندانی بەرهەمەکان</Text>
-          </Pressable>
+          />
         </Pressable>
       </Pressable>
     </Modal>

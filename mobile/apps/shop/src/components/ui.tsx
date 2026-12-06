@@ -11,6 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { CircleAlert, WifiOff } from 'lucide-react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { ApiError, ORDER_STATUS_FLOW, orderStatusLabel, type OrderStatus } from '@galokids/core';
+import { Button } from '@/components/Button';
 import { KidsIcon, type KidsIconName } from '@/components/KidsIcon';
 import { useBasket } from '@/state/useBasket';
 import { useWishlist } from '@/state/useWishlist';
@@ -197,13 +198,13 @@ export function Eyebrow({ children }: { children: ReactNode }) {
   );
 }
 
-/** The ink button that means "do the thing". */
+/** The button that means "do the thing" — see `Button` for how it looks. */
 export function PrimaryButton({
   label,
   onPress,
   disabled,
   busy,
-  tone = 'ink',
+  tone = 'candy',
 }: {
   label: string;
   onPress: () => void;
@@ -212,20 +213,13 @@ export function PrimaryButton({
   tone?: 'ink' | 'candy';
 }) {
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.primary,
-        tone === 'candy' && styles.primaryCandy,
-        (disabled || busy) && styles.primaryOff,
-        pressed && styles.primaryPressed,
-      ]}
+    <Button
+      label={label}
       onPress={onPress}
-      disabled={disabled || busy}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{label}</Text>}
-    </Pressable>
+      disabled={disabled}
+      loading={busy}
+      variant={tone === 'candy' ? 'primary' : 'dark'}
+    />
   );
 }
 
@@ -532,19 +526,6 @@ const styles = StyleSheet.create({
   },
   eyebrowText: { ...typography.tiny, color: colors.brandText, letterSpacing: 0.5 },
 
-  primary: {
-    minHeight: TOUCH_TARGET + 4,
-    borderRadius: radius.md,
-    backgroundColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
-    ...shadow.card,
-  },
-  primaryCandy: { backgroundColor: colors.brandDeep },
-  primaryOff: { opacity: 0.4 },
-  primaryPressed: { transform: [{ scale: 0.98 }] },
-  primaryText: { color: '#fff', ...typography.heading },
 
   centre: {
     alignItems: 'center',
