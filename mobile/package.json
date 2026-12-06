@@ -7,8 +7,13 @@
     "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc --build --force",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
     "shop": "npm run start --workspace @galokids/shop",
-    "pos": "npm run start --workspace @galokids/pos"
+    "pos": "npm run start --workspace @galokids/pos",
+    "build:shop:apk": "cd apps/shop && npx eas-cli build --platform android --profile preview",
+    "build:pos:apk": "cd apps/pos && npx eas-cli build --platform android --profile preview",
+    "build:shop:store": "cd apps/shop && npx eas-cli build --platform all --profile production",
+    "build:pos:store": "cd apps/pos && npx eas-cli build --platform all --profile production"
   }
 }

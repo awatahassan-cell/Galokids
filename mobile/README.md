@@ -24,7 +24,10 @@ npm run shop    # or: npm run pos
 ```
 
 Point them at an API with `EXPO_PUBLIC_API_URL`; without it they use the
-production one in `packages/core/src/config.ts`.
+production one (`https://galokids.com/API/api`) in `packages/core/src/config.ts`.
+
+`npm run typecheck` and `npm test` check everything. To build installable apps
+and hand them over, see `HANDOVER.md`.
 
 ## The till works without a signal
 
