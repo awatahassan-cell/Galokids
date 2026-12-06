@@ -50,7 +50,7 @@ export default function AccountScreen() {
               source={require('../../assets/logo.png')}
               style={[styles.avatar, { overflow: 'hidden', backgroundColor: '#fff' }]}
               contentFit="cover"
-              accessibilityLabel="گەلۆ کیدز"
+              accessibilityLabel="گەلۆکیدس"
             />
           )}
 
@@ -61,7 +61,7 @@ export default function AccountScreen() {
             </>
           ) : (
             <>
-              <Text style={styles.name}>بەخێربێی بۆ گالۆ کیدز</Text>
+              <Text style={styles.name}>بەخێربێی بۆ گەلۆکیدس</Text>
               <Text style={styles.phone}>
                 بچۆ ژوورەوە بۆ داواکردن و بینینی داواکارییەکانت.
               </Text>

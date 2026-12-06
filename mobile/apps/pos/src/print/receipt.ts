@@ -144,7 +144,7 @@ export function whatsappUrl(order: Order): string | null {
 
   const message = [
     `سڵاو بەڕێز ${order.customer_name || 'کڕیاری خۆشەویست'} 🎈`,
-    'سوپاس بۆ داواکارییەکەت لە گەلۆ کیدز (Galo Kids).',
+    'سوپاس بۆ داواکارییەکەت لە گەلۆکیدس (Galo Kids).',
     `ژمارەی پسوولە: ${order.invoice_no ?? order.id}`,
     '',
     '📦 کاڵاکان:',

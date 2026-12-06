@@ -34,7 +34,7 @@ export function ShellHeader() {
         <View style={styles.brandText}>
           <View style={styles.nameRow}>
             <Text style={styles.badge}>کۆنتڕۆڵ پەنێڵ</Text>
-            <Text style={styles.name}>گەلۆ کیدز</Text>
+            <Text style={styles.name}>گەلۆکیدس</Text>
           </View>
           <Text style={styles.tag}>بەڕێوەبردن و فرۆشتن</Text>
         </View>

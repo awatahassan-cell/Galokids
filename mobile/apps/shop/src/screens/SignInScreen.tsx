@@ -116,7 +116,7 @@ export default function SignInScreen() {
               source={require('../../assets/logo.png')}
               style={styles.markRing}
               contentFit="cover"
-              accessibilityLabel="گەلۆ کیدز"
+              accessibilityLabel="گەلۆکیدس"
             />
 
             <Text style={styles.title}>چوونەژوورەوە</Text>

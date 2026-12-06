@@ -58,8 +58,8 @@ export function Header({
       </Pressable>
 
       <Pressable style={styles.brand} onPress={() => router.replace('/')}>
-        <Image source={LOGO} style={styles.logo} contentFit="cover" accessibilityLabel="گەلۆ کیدز" />
-        <Text style={styles.brandName}>گەلۆ کیدز</Text>
+        <Image source={LOGO} style={styles.logo} contentFit="cover" accessibilityLabel="گەلۆکیدس" />
+        <Text style={styles.brandName}>گەلۆکیدس</Text>
       </Pressable>
 
       <View style={styles.actions}>
@@ -210,9 +210,9 @@ export function Drawer({
           </Pressable>
 
           <View style={styles.panelBrand}>
-            <Image source={LOGO} style={styles.logo} contentFit="cover" accessibilityLabel="گەلۆ کیدز" />
+            <Image source={LOGO} style={styles.logo} contentFit="cover" accessibilityLabel="گەلۆکیدس" />
             <View style={styles.panelBrandText}>
-              <Text style={styles.brandName}>گەلۆ کیدز</Text>
+              <Text style={styles.brandName}>گەلۆکیدس</Text>
               <Text style={styles.brandLine}>
                 {user ? displayPhone(user.phone) || user.name : 'جلوبەرگی منداڵان'}
               </Text>

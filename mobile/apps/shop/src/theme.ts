@@ -11,6 +11,15 @@
  * a value is laid out `row-reverse` rather than mirrored case by case.
  */
 
+/**
+ * How a product card looks: `soft`, `boutique` or `overlay` (see ProductCard).
+ * A build can try another with `EXPO_PUBLIC_CARD_STYLE`.
+ */
+export type CardStyle = 'soft' | 'boutique' | 'overlay';
+const ENV_CARD = process.env.EXPO_PUBLIC_CARD_STYLE;
+export const CARD_STYLE: CardStyle =
+  ENV_CARD === 'boutique' || ENV_CARD === 'overlay' || ENV_CARD === 'soft' ? ENV_CARD : 'soft';
+
 export const colors = {
   /** The storefront page colour, under the soft wash. */
   background: '#fafbfc',

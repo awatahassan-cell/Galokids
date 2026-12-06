@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { CircleAlert, WifiOff } from 'lucide-react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { ApiError, ORDER_STATUS_FLOW, orderStatusLabel, type OrderStatus } from '@galokids/core';
 import { KidsIcon, type KidsIconName } from '@/components/KidsIcon';
@@ -249,7 +250,7 @@ export function Problem({ error, onRetry }: { error: unknown; onRetry?: () => vo
   return (
     <View style={styles.centre}>
       <View style={styles.markRing}>
-        <Text style={styles.mark}>{offline ? '📡' : '🙁'}</Text>
+        {offline ? <WifiOff size={34} color={colors.textMuted} /> : <CircleAlert size={34} color={colors.textMuted} />}
       </View>
 
       <Text style={styles.centreTitle}>

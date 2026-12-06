@@ -39,7 +39,7 @@ export default function SignInScreen() {
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.card}>
         <Text style={styles.title}>سیستەمی فرۆشتن</Text>
-        <Text style={styles.subtitle}>گەلۆ کیدز</Text>
+        <Text style={styles.subtitle}>گەلۆکیدس</Text>
 
         <TextInput
           style={styles.input}
