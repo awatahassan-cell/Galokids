@@ -63,6 +63,13 @@ export const catalogue = {
     search?: string;
     categoryId?: number;
     inStock?: boolean;
+    sort?: 'newest' | 'price_asc' | 'price_desc' | 'name_asc';
+    /** 0 unisex, 1 boy, 2 girl — as the shop stores it. */
+    gender?: number;
+    colors?: string[];
+    sizes?: string[];
+    minPrice?: number;
+    maxPrice?: number;
     /** Back office only: include the ones taken off the website. */
     includeInactive?: boolean;
   } = {}) =>
@@ -73,11 +80,25 @@ export const catalogue = {
         search: params.search,
         category_id: params.categoryId,
         in_stock: params.inStock ? 1 : undefined,
+        sort: params.sort,
+        gender: params.gender,
+        colors: params.colors?.length ? params.colors : undefined,
+        sizes: params.sizes?.length ? params.sizes : undefined,
+        min_price: params.minPrice,
+        max_price: params.maxPrice,
         include_inactive: params.includeInactive ? 1 : undefined,
       },
     }),
 
   product: (id: number) => apiRequest<Product>(`products/${id}`),
+
+  /**
+   * Leave a review. Signed in, it is tied to the account (and marked verified
+   * when they bought the piece; a second review edits the first); otherwise it
+   * goes in under the name given.
+   */
+  addReview: (input: { product_id: number; rating: number; comment?: string; customer_name?: string }) =>
+    apiRequest<{ id: number }>('reviews', { method: 'POST', body: input }),
 
   /**
    * Only what changed since the till last synced.
@@ -171,11 +192,27 @@ export const shop = {
   updateSettings: (values: Record<string, unknown>) =>
     apiRequest<{ message?: string }>('settings', { method: 'PUT', body: values }),
 
-  shippingQuote: (governorate: string, subtotal: number) =>
-    apiRequest<{ fee: number; free: boolean }>('shipping/quote', {
-      query: { governorate, subtotal },
+  /**
+   * What delivery would cost, and the basket total above which it is free
+   * (`free_over`, 0 when the shop has no free-delivery threshold). The
+   * governorate is optional: without one the shop's default rate is quoted.
+   */
+  shippingQuote: (governorate: string | undefined, subtotal: number) =>
+    apiRequest<{ fee: number; free_over: number; default_fee: number }>('shipping/quote', {
+      query: { governorate: governorate || undefined, subtotal },
       anonymous: true,
     }),
+
+  /**
+   * Check a discount code against the basket before the order is placed, with
+   * the same limits the order enforces. Rejects with the server's own
+   * (Kurdish) reason when the code cannot be used.
+   */
+  validateCoupon: (code: string, subtotal: number, phone?: string) =>
+    apiRequest<{ valid: boolean; coupon: { code: string; discountPercentage: number; minOrderAmount: number } }>(
+      'coupons/validate',
+      { method: 'POST', body: { code, subtotal, phone } }
+    ),
 };
 
 export const api = { auth, catalogue, orders, shop };

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Image } from 'expo-image';
 import {
   Animated,
   Easing,
@@ -15,6 +16,9 @@ import { KidsIcon, kidsIconForCategory, type KidsIconName } from '@/components/K
 import { useAccount } from '@/state/useAccount';
 import { useBasket } from '@/state/useBasket';
 import { colors, fonts, radius, shadow, spacing, TOUCH_TARGET, typography } from '@/theme';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const LOGO = require('../../assets/logo.png');
 
 /**
  * The bar across the top, and the panel behind the hamburger.
@@ -53,9 +57,7 @@ export function Header({
       </Pressable>
 
       <Pressable style={styles.brand} onPress={() => router.replace('/')}>
-        <View style={styles.logo}>
-          <Text style={styles.logoMark}>🎈</Text>
-        </View>
+        <Image source={LOGO} style={styles.logo} contentFit="cover" accessibilityLabel="گەلۆ کیدز" />
         <Text style={styles.brandName}>گەلۆ کیدز</Text>
       </Pressable>
 
@@ -207,9 +209,7 @@ export function Drawer({
           </Pressable>
 
           <View style={styles.panelBrand}>
-            <View style={styles.logo}>
-              <Text style={styles.logoMark}>🎈</Text>
-            </View>
+            <Image source={LOGO} style={styles.logo} contentFit="cover" accessibilityLabel="گەلۆ کیدز" />
             <View style={styles.panelBrandText}>
               <Text style={styles.brandName}>گەلۆ کیدز</Text>
               <Text style={styles.brandLine}>
@@ -336,17 +336,15 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   brand: { flex: 1, flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
+  // The shop's own mark, the same picture the website's header carries.
   logo: {
-    width: 38,
-    height: 38,
+    width: 42,
+    height: 42,
     borderRadius: radius.md,
-    backgroundColor: colors.brandSoft,
     borderWidth: 1,
     borderColor: colors.brandLine,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: '#fff',
   },
-  logoMark: { fontSize: 19, lineHeight: 26 },
   brandName: { ...typography.title, color: colors.text },
   brandLine: { ...typography.tiny, color: colors.textMuted },
 

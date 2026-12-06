@@ -52,7 +52,7 @@ export function configureApi(options: {
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
-  query?: Record<string, string | number | boolean | undefined | null>;
+  query?: Record<string, string | number | boolean | undefined | null | (string | number)[]>;
   /** Give up after this long. A till on a bad connection must not hang. */
   timeoutMs?: number;
   /** Skip the Authorization header — for /login and the public catalogue. */
@@ -66,7 +66,10 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
 
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== null && value !== '') {
+    // A list goes as `key[]=a&key[]=b`, which is how Laravel reads one.
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(`${key}[]`, String(item));
+    } else if (value !== undefined && value !== null && value !== '') {
       params.append(key, String(value));
     }
   }

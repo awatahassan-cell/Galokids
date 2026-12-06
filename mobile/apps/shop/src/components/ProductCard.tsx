@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { effectivePrice, formatIQD, type Product } from '@galokids/core';
 import { MediaWash } from '@/components/ui';
+import { useQuickAdd } from '@/state/useQuickAdd';
 import { useWishlist } from '@/state/useWishlist';
 import { colors, fonts, mediaWash, radius, shadow, spacing, typography } from '@/theme';
 
@@ -20,6 +21,7 @@ import { colors, fonts, mediaWash, radius, shadow, spacing, typography } from '@
  */
 export function ProductCard({ product, onPress }: { product: Product; onPress: () => void }) {
   const wishlist = useWishlist();
+  const quickAdd = useQuickAdd();
   const saved = wishlist.has(product.id);
 
   const price = effectivePrice(product);
@@ -77,6 +79,18 @@ export function ProductCard({ product, onPress }: { product: Product; onPress: (
           <Text style={styles.price}>{formatIQD(price)}</Text>
           {discounted && <Text style={styles.wasPrice}>{formatIQD(product.price)}</Text>}
         </View>
+
+        {/* Its own press target inside the card's, so tapping it adds without
+            opening the product — the website's card has the same button. */}
+        <Pressable
+          style={({ pressed }) => [styles.add, !inStock && styles.addOff, pressed && styles.addPressed]}
+          disabled={!inStock}
+          onPress={() => quickAdd.add(product)}
+          accessibilityRole="button"
+          accessibilityLabel="زیادکردن بۆ سەبەتە"
+        >
+          <Text style={styles.addText}>{inStock ? '+ بۆ سەبەتە' : 'تەواو بووە'}</Text>
+        </Pressable>
       </View>
     </Pressable>
   );
@@ -140,4 +154,16 @@ const styles = StyleSheet.create({
     color: colors.textFaint,
     textDecorationLine: 'line-through',
   },
+
+  add: {
+    marginTop: spacing.sm,
+    minHeight: 38,
+    borderRadius: radius.md,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addOff: { backgroundColor: colors.borderStrong },
+  addPressed: { transform: [{ scale: 0.97 }] },
+  addText: { ...typography.small, color: '#fff', fontFamily: fonts.bold },
 });

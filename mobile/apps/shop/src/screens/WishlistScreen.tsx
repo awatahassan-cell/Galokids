@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { catalogue, effectivePrice, formatIQD, type Product } from '@galokids/core';
 import { Empty, MediaWash, PageWash, TabBar } from '@/components/ui';
-import { useBasket } from '@/state/useBasket';
+import { useQuickAdd } from '@/state/useQuickAdd';
 import { useWishlist, type WishlistEntry } from '@/state/useWishlist';
 import { colors, mediaWash, radius, shadow, spacing, typography } from '@/theme';
 
@@ -20,7 +20,7 @@ import { colors, mediaWash, radius, shadow, spacing, typography } from '@/theme'
 export default function WishlistScreen() {
   const router = useRouter();
   const wishlist = useWishlist();
-  const basket = useBasket();
+  const quickAdd = useQuickAdd();
 
   const [fresh, setFresh] = useState<Record<number, Product>>({});
   const [gone, setGone] = useState<number[]>([]);
@@ -145,20 +145,8 @@ export default function WishlistScreen() {
                       (!inStock || removed) && styles.addOff,
                       pressed && styles.addPressed,
                     ]}
-                    disabled={!product || !inStock || removed}
-                    onPress={() => {
-                      if (!product) return;
-
-                      // Straight to the basket only when there is nothing to
-                      // choose. With colours and sizes the product page has to
-                      // ask, and guessing a size for somebody is a return.
-                      const options = product.variations ?? [];
-                      const sellable = options.filter(v => v.stock_quantity > 0);
-
-                      if (options.length === 0) basket.add(product, null);
-                      else if (sellable.length === 1) basket.add(product, sellable[0]!);
-                      else router.push(`/product/${product.id}`);
-                    }}
+                    disabled={!inStock || removed}
+                    onPress={() => quickAdd.add(product ?? entry.productId)}
                   >
                     <Text style={styles.addText}>بۆ سەبەتە</Text>
                   </Pressable>

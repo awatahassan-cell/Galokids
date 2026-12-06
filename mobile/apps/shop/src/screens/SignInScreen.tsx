@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TextInput as RNTextInput } from 'react-native';
@@ -111,9 +112,12 @@ export default function SignInScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.card}>
-            <View style={styles.markRing}>
-              <Text style={styles.mark}>🎈</Text>
-            </View>
+            <Image
+              source={require('../../assets/logo.png')}
+              style={styles.markRing}
+              contentFit="cover"
+              accessibilityLabel="گەلۆ کیدز"
+            />
 
             <Text style={styles.title}>چوونەژوورەوە</Text>
 
@@ -246,11 +250,10 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: radius.pill,
-    backgroundColor: colors.brandSoft,
+    backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: colors.brandLine,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
   },
   mark: { fontSize: 34, lineHeight: 42 },
   title: { ...typography.display, color: colors.text, textAlign: 'center' },

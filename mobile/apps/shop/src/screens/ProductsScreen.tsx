@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { catalogue, type Category, type Product } from '@galokids/core';
 import { Drawer, Header } from '@/components/Header';
 import { ProductCard } from '@/components/ProductCard';
+import { activeFilterCount, FilterSheet, NO_FILTERS, SORTS, type ShopFilters } from '@/components/FilterSheet';
 import { Empty, Loading, PageWash, Problem, TabBar } from '@/components/ui';
 import { colors, fonts, radius, shadow, spacing, TOUCH_TARGET, typography } from '@/theme';
 
@@ -27,6 +28,12 @@ export default function ProductsScreen() {
     fromLink ? Number(fromLink) || null : null
   );
   const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<ShopFilters>(NO_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
+  // The sizes and colours the shop really stocks, read once, so the filter's
+  // chips are the words the products carry (the shop writes colours in more
+  // than one language) rather than a fixed list that matches nothing.
+  const [options, setOptions] = useState<{ sizes: string[]; colors: string[] }>({ sizes: [], colors: [] });
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -43,6 +50,13 @@ export default function ProductsScreen() {
           limit: 20,
           search: search.trim() || undefined,
           categoryId: category ?? undefined,
+          sort: filters.sort,
+          gender: filters.gender ?? undefined,
+          inStock: filters.inStock || undefined,
+          sizes: filters.sizes,
+          colors: filters.colors,
+          minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
+          maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
         });
 
         setProducts(previous => (replace ? response.data : [...previous, ...response.data]));
@@ -55,11 +69,32 @@ export default function ProductsScreen() {
         setRefreshing(false);
       }
     },
-    [category, search]
+    [category, search, filters]
   );
 
   useEffect(() => {
     catalogue.categories().then(setCategories).catch(() => {});
+
+    catalogue
+      .products({ page: 1, limit: 100 })
+      .then(response => {
+        const sizes = new Set<string>();
+        const colorNames = new Set<string>();
+
+        for (const product of response.data) {
+          for (const variation of product.variations ?? []) {
+            if (variation.size) sizes.add(variation.size);
+            if (variation.color) colorNames.add(variation.color);
+          }
+        }
+
+        // Numeric sizes in numeric order, the "2-3" ranges by their first number.
+        const byNumber = (a: string, b: string) =>
+          (parseFloat(a) || 0) - (parseFloat(b) || 0) || a.localeCompare(b);
+
+        setOptions({ sizes: [...sizes].sort(byNumber), colors: [...colorNames].sort() });
+      })
+      .catch(() => {});
   }, []);
 
   // Wait for a pause in typing. Firing on every keystroke would send a request
@@ -79,6 +114,18 @@ export default function ProductsScreen() {
 
       <Header onMenu={() => setMenuOpen(true)} />
 
+      <View style={styles.searchRow}>
+      <Pressable
+        style={[styles.filterBtn, activeFilterCount(filters) > 0 && styles.filterBtnOn]}
+        onPress={() => setFilterOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel="فلتەر و ڕیزکردن"
+      >
+        <Text style={[styles.filterText, activeFilterCount(filters) > 0 && styles.filterTextOn]}>
+          {activeFilterCount(filters) > 0 ? `فلتەر · ${activeFilterCount(filters)}` : 'فلتەر'}
+        </Text>
+      </Pressable>
+
       <View style={styles.searchWrap}>
         <Text style={styles.searchMark}>⌕</Text>
         <TextInput
@@ -91,6 +138,18 @@ export default function ProductsScreen() {
           returnKeyType="search"
         />
       </View>
+      </View>
+
+      {filters.sort !== 'newest' || activeFilterCount(filters) > 0 ? (
+        <View style={styles.activeRow}>
+          <Pressable onPress={() => setFilters(NO_FILTERS)} hitSlop={8}>
+            <Text style={styles.clearAll}>سڕینەوەی فلتەرەکان</Text>
+          </Pressable>
+          <Text style={styles.activeText}>
+            {SORTS.find(item => item.value === filters.sort)?.label}
+          </Text>
+        </View>
+      ) : null}
 
       {categories.length > 0 && (
         <FlatList
@@ -159,6 +218,15 @@ export default function ProductsScreen() {
 
       <TabBar />
 
+      <FilterSheet
+        open={filterOpen}
+        value={filters}
+        sizes={options.sizes}
+        colorNames={options.colors}
+        onClose={() => setFilterOpen(false)}
+        onApply={setFilters}
+      />
+
       {/* After the tab bar, so the scrim covers it: a drawer that leaves the
           tabs live lets a shopper navigate from behind its own dimming. */}
       <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} categories={categories} />
@@ -169,8 +237,38 @@ export default function ProductsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
 
-  searchWrap: {
+  searchRow: {
     marginHorizontal: spacing.md,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  filterBtn: {
+    minHeight: TOUCH_TARGET,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.card,
+  },
+  filterBtnOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  filterText: { ...typography.small, color: colors.text, fontFamily: fonts.bold },
+  filterTextOn: { color: '#fff' },
+  activeRow: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  activeText: { ...typography.tiny, color: colors.textMuted },
+  clearAll: { ...typography.tiny, color: colors.danger },
+
+  searchWrap: {
+    flex: 1,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: spacing.sm,
@@ -188,7 +286,7 @@ const styles = StyleSheet.create({
   // An explicit height. A horizontal list inside a flex column takes its
   // height from the content, which here resolved to about half a chip — the
   // strip was sliced through the middle of the words.
-  chipStrip: { flexGrow: 0, height: 60, marginTop: spacing.md },
+  chipStrip: { flexGrow: 0, flexShrink: 0, height: 60, marginTop: spacing.md },
   chips: { paddingHorizontal: spacing.lg, gap: spacing.sm, alignItems: 'center' },
   chip: {
     paddingHorizontal: spacing.lg,

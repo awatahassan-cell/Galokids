@@ -1,15 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { TextInput } from '@/components/TextInput';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  Alert,
+  ApiError,
   catalogue,
+  colorHex,
   effectivePrice,
   formatIQD,
   type Product,
+  type ProductReview,
   type ProductVariation,
 } from '@galokids/core';
+import { ProductCard } from '@/components/ProductCard';
 import { Eyebrow, Loading, MediaWash, PageWash, Problem } from '@/components/ui';
+import { useAccount } from '@/state/useAccount';
 import { useBasket } from '@/state/useBasket';
 import { useWishlist } from '@/state/useWishlist';
 import {
@@ -35,9 +42,17 @@ export default function ProductScreen() {
   const router = useRouter();
   const basket = useBasket();
   const wishlist = useWishlist();
+  const { user } = useAccount();
 
   const [product, setProduct] = useState<Product | null>(null);
-  const [chosen, setChosen] = useState<ProductVariation | null>(null);
+  // Colour and size are picked separately, the way the website asks, and the
+  // variation is whichever piece that pair names.
+  const [color, setColor] = useState<string | null>(null);
+  const [size, setSize] = useState<string | null>(null);
+  const [mediaWidth, setMediaWidth] = useState(0);
+  const [photo, setPhoto] = useState(0);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [related, setRelated] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
 
@@ -50,15 +65,34 @@ export default function ProductScreen() {
       return;
     }
 
+    setProduct(null);
+    setColor(null);
+    setSize(null);
+    setPhoto(0);
+    setRelated([]);
+
     catalogue
       .product(productId)
       .then(found => {
         setProduct(found);
+        setReviews(found.reviews ?? []);
 
-        // One option and nothing to decide: choose it, so the customer is not
-        // asked a question with a single answer.
+        // Opens on a colour and size that can actually be bought, not simply
+        // the first listed — a page that opens on a sold-out piece reads as a
+        // sold-out product.
         const options = found.variations ?? [];
-        if (options.length === 1) setChosen(options[0]!);
+        const open = options.find(v => v.stock_quantity > 0) ?? options[0];
+        if (open) {
+          setColor(open.color ?? null);
+          setSize(open.size ?? null);
+        }
+
+        if (found.category_id) {
+          catalogue
+            .products({ categoryId: found.category_id, limit: 10 })
+            .then(list => setRelated(list.data.filter(item => item.id !== found.id).slice(0, 8)))
+            .catch(() => {});
+        }
       })
       .catch(setError)
       .finally(() => setLoading(false));
@@ -83,6 +117,29 @@ export default function ProductScreen() {
   }
 
   const options = product.variations ?? [];
+  const colorsList = [...new Set(options.map(v => v.color).filter((c): c is string => !!c))];
+  const sizesList = [
+    ...new Set(
+      (colorsList.length > 0 && color ? options.filter(v => v.color === color) : options)
+        .map(v => v.size)
+        .filter((z): z is string => !!z)
+    ),
+  ];
+
+  // The piece the two choices name. A product with no colours (or no sizes)
+  // is matched on the one that exists; one with a single variation is that.
+  const chosen: ProductVariation | null =
+    options.length === 1
+      ? options[0]!
+      : (options.find(
+          v =>
+            (colorsList.length === 0 || (v.color ?? null) === color) &&
+            (sizesList.length === 0 || (v.size ?? null) === size)
+        ) ?? null);
+
+  const stockOf = (c: string | null, z: string | null) =>
+    options.find(v => (colorsList.length === 0 || v.color === c) && (v.size ?? null) === z)?.stock_quantity ?? 0;
+
   const price = effectivePrice(product, chosen);
   const discounted = product.discount_price != null && product.discount_price > 0;
   const off = discounted
@@ -99,6 +156,17 @@ export default function ProductScreen() {
   const allInBasket = !!chosen && chosen.stock_quantity > 0 && inBasket >= chosen.stock_quantity;
   const lowStock = !!chosen && chosen.stock_quantity > 0 && chosen.stock_quantity <= 5;
 
+  const photos = [
+    ...new Set([product.image_url, ...(Array.isArray(product.images) ? product.images : [])].filter((u): u is string => !!u)),
+  ];
+
+  const average = reviews.length ? reviews.reduce((sum, r) => sum + (r.rating || 0), 0) / reviews.length : 0;
+
+  const share = () =>
+    Share.share({
+      message: `${product.name_ku || product.name} — ${formatIQD(price)}\nhttps://galokids.com/product/${product.id}`,
+    }).catch(() => {});
+
   const saved = wishlist.has(product.id);
 
   return (
@@ -106,11 +174,40 @@ export default function ProductScreen() {
       <PageWash />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <MediaWash wash={mediaWash(product.id)} style={styles.media}>
-          {product.image_url ? (
-            <Image source={{ uri: product.image_url }} style={styles.image} contentFit="cover" />
-          ) : (
-            <Text style={styles.placeholderMark}>👕</Text>
+        <MediaWash
+          wash={mediaWash(product.id)}
+          style={styles.media}
+        >
+          <View style={StyleSheet.absoluteFill} onLayout={e => setMediaWidth(e.nativeEvent.layout.width)}>
+            {photos.length > 0 && mediaWidth > 0 ? (
+              <FlatList
+                data={photos}
+                horizontal
+                pagingEnabled
+                inverted
+                keyExtractor={uri => uri}
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={e =>
+                  setPhoto(Math.round(e.nativeEvent.contentOffset.x / mediaWidth))
+                }
+                getItemLayout={(_, index) => ({ length: mediaWidth, offset: mediaWidth * index, index })}
+                renderItem={({ item }) => (
+                  <Image source={{ uri: item }} style={{ width: mediaWidth, height: '100%' }} contentFit="cover" />
+                )}
+              />
+            ) : (
+              <View style={styles.placeholder}>
+                <Text style={styles.placeholderMark}>👕</Text>
+              </View>
+            )}
+          </View>
+
+          {photos.length > 1 && (
+            <View style={styles.dots} pointerEvents="none">
+              {photos.map((uri, index) => (
+                <View key={uri} style={[styles.dot, index === photo && styles.dotOn]} />
+              ))}
+            </View>
           )}
 
           <Pressable style={styles.back} onPress={() => router.back()} hitSlop={8}>
@@ -124,6 +221,10 @@ export default function ProductScreen() {
             accessibilityLabel={saved ? 'لابردن لە دڵخوازەکان' : 'زیادکردن بۆ دڵخوازەکان'}
           >
             <Text style={[styles.heartMark, saved && styles.heartMarkOn]}>{saved ? '♥' : '♡'}</Text>
+          </Pressable>
+
+          <Pressable style={styles.share} onPress={share} accessibilityRole="button" accessibilityLabel="هاوبەشکردن">
+            <Text style={styles.heartMark}>⤴</Text>
           </Pressable>
 
           {discounted && (
@@ -147,33 +248,102 @@ export default function ProductScreen() {
             </Text>
           ) : null}
 
-          {options.length > 1 && (
+          {colorsList.length > 1 || (colorsList.length === 1 && sizesList.length === 0) ? (
             <View style={styles.optionsBlock}>
-              <Eyebrow>ڕەنگ و قەبارە</Eyebrow>
+              <Eyebrow>ڕەنگ{color ? `: ${color}` : ''}</Eyebrow>
 
               <View style={styles.options}>
-                {options.map(option => {
-                  const active = chosen?.id === option.id;
-                  const out = option.stock_quantity <= 0;
+                {colorsList.map(c => {
+                  const active = color === c;
+                  const out = !options.some(v => v.color === c && v.stock_quantity > 0);
 
                   return (
                     <Pressable
-                      key={option.id}
-                      disabled={out}
-                      style={[styles.option, active && styles.optionActive, out && styles.optionOut]}
-                      onPress={() => setChosen(option)}
+                      key={c}
+                      style={[styles.swatchWrap, active && styles.swatchWrapOn, out && styles.optionOut]}
+                      onPress={() => {
+                        setColor(c);
+                        // Keep the size if this colour has it, else the first
+                        // size of the colour that is in stock.
+                        const here = options.filter(v => v.color === c);
+                        const same = here.find(v => v.size === size && v.stock_quantity > 0);
+                        const next = same ?? here.find(v => v.stock_quantity > 0) ?? here[0];
+                        setSize(next?.size ?? null);
+                      }}
+                      accessibilityLabel={c}
+                      accessibilityState={{ selected: active }}
                     >
-                      <Text style={[styles.optionText, active && styles.optionTextActive]}>
-                        {[option.color, option.size].filter(Boolean).join(' · ') || 'ئاسایی'}
-                      </Text>
-                      {out && <Text style={styles.optionOutText}>تەواو</Text>}
+                      <View style={[styles.swatchDot, { backgroundColor: colorHex(c) }]} />
                     </Pressable>
                   );
                 })}
               </View>
             </View>
-          )}
+          ) : null}
+
+          {sizesList.length > 0 && options.length > 1 ? (
+            <View style={styles.optionsBlock}>
+              <Eyebrow>قەبارە</Eyebrow>
+
+              <View style={styles.options}>
+                {sizesList.map(z => {
+                  const active = size === z;
+                  const out = stockOf(color, z) <= 0;
+
+                  return (
+                    <Pressable
+                      key={z}
+                      style={[styles.option, active && styles.optionActive, out && styles.optionOut]}
+                      onPress={() => setSize(z)}
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.optionText, active && styles.optionTextActive, out && styles.optionTextOut]}>
+                        {z}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {chosen ? (
+                <Text style={[styles.stockLine, chosen.stock_quantity <= 0 && { color: colors.danger }, lowStock && { color: colors.sunnyText }]}>
+                  {chosen.stock_quantity <= 0
+                    ? 'ئەم قەبارەیە تەواو بووە'
+                    : lowStock
+                      ? `تەنیا ${chosen.stock_quantity} دانە ماوە`
+                      : 'بەردەستە'}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          <ReviewsBlock
+            productId={product.id}
+            reviews={reviews}
+            average={average}
+            signedInName={user?.name ?? null}
+            onAdded={review => setReviews(previous => [review, ...previous])}
+          />
         </View>
+
+        {related.length > 0 && (
+          <View style={styles.related}>
+            <Text style={styles.relatedTitle}>بەرهەمی هاوشێوە</Text>
+            <FlatList
+              data={related}
+              horizontal
+              inverted
+              keyExtractor={item => String(item.id)}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.relatedList}
+              renderItem={({ item }) => (
+                <View style={{ width: 168 }}>
+                  <ProductCard product={item} onPress={() => router.push(`/product/${item.id}`)} />
+                </View>
+              )}
+            />
+          </View>
+        )}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -208,6 +378,153 @@ export default function ProductScreen() {
           </Text>
         </Pressable>
       </View>
+    </View>
+  );
+}
+
+function Stars({ value, size = 15 }: { value: number; size?: number }) {
+  return (
+    <Text style={{ fontSize: size, color: '#F5A524', letterSpacing: 1 }}>
+      {'★'.repeat(Math.round(value))}
+      <Text style={{ color: colors.borderStrong }}>{'★'.repeat(5 - Math.round(value))}</Text>
+    </Text>
+  );
+}
+
+/**
+ * What other customers said, and a way to add to it. Reviews go straight to
+ * the shop's API, the same as on the website: signed in, the review is the
+ * customer's own (and "verified" if they bought it); not signed in, it is
+ * posted under the name they type.
+ */
+function ReviewsBlock({
+  productId,
+  reviews,
+  average,
+  signedInName,
+  onAdded,
+}: {
+  productId: number;
+  reviews: ProductReview[];
+  average: number;
+  signedInName: string | null;
+  onAdded: (review: ProductReview) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const send = async () => {
+    if (busy) return;
+
+    if (!signedInName && !name.trim()) {
+      Alert.alert('ناو', 'تکایە ناوەکەت بنووسە.');
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await catalogue.addReview({
+        product_id: productId,
+        rating,
+        comment: comment.trim() || undefined,
+        customer_name: signedInName ?? name.trim(),
+      });
+
+      onAdded({
+        id: Date.now(),
+        customer_name: signedInName ?? name.trim(),
+        rating,
+        comment: comment.trim() || null,
+        created_at: new Date().toISOString(),
+      });
+      setOpen(false);
+      setComment('');
+      Alert.alert('سوپاس', 'هەڵسەنگاندنەکەت تۆمارکرا.');
+    } catch (error) {
+      Alert.alert(
+        'نەتوانرا بنێردرێت',
+        error instanceof ApiError && error.isOffline ? 'هیچ پەیوەندییەک نییە.' : (error as Error).message
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.reviews}>
+      <View style={styles.reviewsHead}>
+        <Pressable onPress={() => setOpen(previous => !previous)} hitSlop={8}>
+          <Text style={styles.reviewWrite}>{open ? 'داخستن' : 'نووسینی هەڵسەنگاندن'}</Text>
+        </Pressable>
+
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={styles.reviewsTitle}>هەڵسەنگاندنەکان</Text>
+          {reviews.length > 0 ? (
+            <View style={styles.avgRow}>
+              <Text style={styles.avgText}>
+                {average.toFixed(1)} ({reviews.length})
+              </Text>
+              <Stars value={average} />
+            </View>
+          ) : (
+            <Text style={styles.noReviews}>هێشتا هیچ هەڵسەنگاندنێک نییە</Text>
+          )}
+        </View>
+      </View>
+
+      {open && (
+        <View style={styles.reviewForm}>
+          <View style={styles.rateRow}>
+            {[1, 2, 3, 4, 5].map(n => (
+              <Pressable key={n} onPress={() => setRating(n)} hitSlop={4} accessibilityLabel={`${n}`}>
+                <Text style={[styles.rateStar, n <= rating && styles.rateStarOn]}>★</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {!signedInName && (
+            <TextInput
+              style={styles.reviewInput}
+              placeholder="ناوت"
+              placeholderTextColor={colors.textFaint}
+              value={name}
+              onChangeText={setName}
+              textAlign="right"
+            />
+          )}
+
+          <TextInput
+            style={[styles.reviewInput, { minHeight: 88, textAlignVertical: 'top', paddingTop: spacing.md }]}
+            placeholder="هەڵسەنگاندنەکەت…"
+            placeholderTextColor={colors.textFaint}
+            value={comment}
+            onChangeText={setComment}
+            multiline
+            textAlign="right"
+          />
+
+          <Pressable style={[styles.reviewSend, busy && { opacity: 0.6 }]} onPress={send} disabled={busy}>
+            <Text style={styles.reviewSendText}>{busy ? '…' : 'ناردن'}</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {reviews.slice(0, 6).map(review => (
+        <View key={review.id} style={styles.review}>
+          <View style={styles.reviewTop}>
+            <Stars value={review.rating} size={13} />
+            <Text style={styles.reviewName}>
+              {review.customer_name || 'میوان'}
+              {review.verified_purchase ? '  ✓ کڕیویەتی' : ''}
+            </Text>
+          </View>
+          {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
+        </View>
+      ))}
     </View>
   );
 }
@@ -344,4 +661,93 @@ const styles = StyleSheet.create({
   addOff: { backgroundColor: colors.borderStrong },
   addPressed: { transform: [{ scale: 0.98 }] },
   addText: { color: '#fff', ...typography.heading },
+
+  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  dots: {
+    position: 'absolute',
+    bottom: spacing.xl + spacing.sm,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    gap: 6,
+  },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.6)' },
+  dotOn: { width: 18, backgroundColor: '#fff' },
+  share: {
+    position: 'absolute',
+    top: spacing.xl + spacing.sm,
+    insetInlineStart: spacing.lg + 42 + spacing.sm,
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.card,
+  },
+
+  swatchWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchWrapOn: { borderColor: colors.ink },
+  swatchDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.borderStrong },
+  optionTextOut: { textDecorationLine: 'line-through', color: colors.textFaint },
+  stockLine: { ...typography.tiny, color: colors.mintText, fontFamily: fonts.bold },
+
+  reviews: { marginTop: spacing.xl, gap: spacing.md },
+  reviewsHead: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'flex-start' },
+  reviewsTitle: { ...typography.title, color: colors.text },
+  avgRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
+  avgText: { ...typography.small, color: colors.textMuted },
+  noReviews: { ...typography.tiny, color: colors.textFaint },
+  reviewWrite: { ...typography.small, color: colors.brandText, fontFamily: fonts.bold, textDecorationLine: 'underline' },
+  reviewForm: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.brandSoft,
+    borderWidth: 1,
+    borderColor: colors.brandLine,
+  },
+  rateRow: { flexDirection: 'row-reverse', gap: spacing.xs, justifyContent: 'center' },
+  rateStar: { fontSize: 30, color: colors.borderStrong },
+  rateStarOn: { color: '#F5A524' },
+  reviewInput: {
+    minHeight: TOUCH_TARGET,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.lg,
+    ...typography.body,
+    color: colors.text,
+  },
+  reviewSend: {
+    minHeight: TOUCH_TARGET,
+    borderRadius: radius.md,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewSendText: { ...typography.heading, color: '#fff' },
+  review: {
+    gap: 4,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  reviewTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
+  reviewName: { ...typography.small, color: colors.text, fontFamily: fonts.bold },
+  reviewComment: { ...typography.small, color: colors.textMuted, textAlign: 'right' },
+
+  related: { paddingVertical: spacing.xl, gap: spacing.md, backgroundColor: colors.background },
+  relatedTitle: { ...typography.title, color: colors.text, textAlign: 'right', paddingHorizontal: spacing.xl },
+  relatedList: { paddingHorizontal: spacing.lg, gap: spacing.md },
 });

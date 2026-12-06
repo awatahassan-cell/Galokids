@@ -6,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AccountProvider } from '@/state/useAccount';
 import { BasketProvider } from '@/state/useBasket';
+import { QuickAddProvider } from '@/state/useQuickAdd';
 import { WishlistProvider } from '@/state/useWishlist';
 import { colors } from '@/theme';
 
@@ -45,12 +46,14 @@ export default function RootLayout() {
       <AccountProvider>
         <BasketProvider>
           <WishlistProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.background },
-              }}
-            />
+            <QuickAddProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.background },
+                }}
+              />
+            </QuickAddProvider>
           </WishlistProvider>
         </BasketProvider>
       </AccountProvider>

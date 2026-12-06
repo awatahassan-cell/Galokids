@@ -31,6 +31,16 @@ export interface ProductVariation {
   price_override: number | null;
 }
 
+/** A customer's review, as `GET /products/:id` returns it. */
+export interface ProductReview {
+  id: number;
+  customer_name: string | null;
+  rating: number;
+  comment: string | null;
+  verified_purchase?: boolean;
+  created_at: string;
+}
+
 export interface Product {
   id: number;
   category_id: number | null;
@@ -52,6 +62,8 @@ export interface Product {
   barcode: string | null;
   is_active: boolean;
   variations: ProductVariation[];
+  /** On the single-product read; may be absent from list responses. */
+  reviews?: ProductReview[];
   updated_at: string;
 }
 

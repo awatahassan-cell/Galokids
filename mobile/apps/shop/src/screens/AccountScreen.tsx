@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Alert, displayPhone } from '@galokids/core';
@@ -39,9 +40,18 @@ export default function AccountScreen() {
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.identity}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarMark}>{user ? '👤' : '🎈'}</Text>
-          </View>
+          {user ? (
+            <View style={styles.avatar}>
+              <Text style={styles.avatarMark}>👤</Text>
+            </View>
+          ) : (
+            <Image
+              source={require('../../assets/logo.png')}
+              style={[styles.avatar, { overflow: 'hidden', backgroundColor: '#fff' }]}
+              contentFit="cover"
+              accessibilityLabel="گەلۆ کیدز"
+            />
+          )}
 
           {user ? (
             <>
@@ -57,7 +67,7 @@ export default function AccountScreen() {
 
               <View style={styles.signIn}>
                 <PrimaryButton
-                  label="چوونەژوورەوە بە کۆد"
+                  label="چوونەژوورەوە بە مۆبایل"
                   onPress={() => router.push('/sign-in')}
                 />
               </View>

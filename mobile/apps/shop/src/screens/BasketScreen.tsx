@@ -3,8 +3,9 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, 
 import { TextInput } from '@/components/TextInput';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Alert, ApiError, formatIQD, isValidPhone, normalizePhone, orders } from '@galokids/core';
+import { Alert, ApiError, formatIQD, GOVERNORATES, isValidPhone, normalizePhone, orders, shop } from '@galokids/core';
 import { Empty, Eyebrow, MediaWash, PageWash, PrimaryButton, TabBar } from '@/components/ui';
+import { Select } from '@/components/Select';
 import { useAccount } from '@/state/useAccount';
 import { useBasket, type BasketLine } from '@/state/useBasket';
 import {
@@ -38,9 +39,27 @@ export default function BasketScreen() {
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  // The canonical English names — what the delivery price list is keyed by —
+  // chosen from the list, never typed.
   const [governorate, setGovernorate] = useState('');
+  const [district, setDistrict] = useState('');
   const [address, setAddress] = useState('');
   const [placing, setPlacing] = useState(false);
+
+  // A discount code, and what delivery is estimated to cost. Both are the
+  // server's figures — the same endpoints the website's basket page asks.
+  const [coupon, setCoupon] = useState<{ code: string; percent: number } | null>(null);
+  const [couponInput, setCouponInput] = useState('');
+  const [couponError, setCouponError] = useState('');
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [quote, setQuote] = useState({ fee: 0, freeOver: 0 });
+
+  const gov = GOVERNORATES.find(g => g.en === governorate);
+  const subtotal = basket.subtotal;
+  const discount = coupon ? Math.round((subtotal * coupon.percent) / 100) : 0;
+  const goods = subtotal - discount;
+  const total = goods + quote.fee;
+  const missingForFree = quote.freeOver > 0 ? Math.max(0, quote.freeOver - goods) : 0;
 
   // The basket is kept on the phone and can be days old: check it against the
   // shop when it opens, and say what had to change.
@@ -72,6 +91,84 @@ export default function BasketScreen() {
     setPhone(previous => previous || (user.phone ?? ''));
   }, [user]);
 
+  // Delivery estimate: re-asked when the goods total or the governorate
+  // changes, after a short pause so typing a province is one request.
+  useEffect(() => {
+    if (goods <= 0) {
+      setQuote({ fee: 0, freeOver: 0 });
+      return;
+    }
+
+    let alive = true;
+    const timer = setTimeout(() => {
+      shop
+        .shippingQuote(governorate || undefined, goods)
+        .then(result => alive && setQuote({ fee: Number(result.fee) || 0, freeOver: Number(result.free_over) || 0 }))
+        // No quote is not a reason to stop anyone: the server charges the real
+        // figure when the order is placed.
+        .catch(() => {});
+    }, 350);
+
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [goods, governorate]);
+
+  // A code that was fine for a bigger basket can stop being so (a minimum
+  // order): ask again when the basket changes, and drop it with the reason
+  // rather than let checkout refuse it.
+  useEffect(() => {
+    if (!coupon) return;
+
+    let alive = true;
+    shop
+      .validateCoupon(coupon.code, subtotal, phone ? (normalizePhone(phone) ?? undefined) : undefined)
+      .catch(error => {
+        if (!alive || !(error instanceof ApiError) || error.isOffline) return;
+        setCoupon(null);
+        setCouponError(error.message);
+      });
+
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal]);
+
+  const applyCoupon = async () => {
+    const code = couponInput.trim();
+    if (!code || couponBusy) return;
+
+    setCouponBusy(true);
+    setCouponError('');
+
+    try {
+      const result = await shop.validateCoupon(
+        code,
+        subtotal,
+        phone ? (normalizePhone(phone) ?? undefined) : undefined
+      );
+      setCoupon({ code: result.coupon.code, percent: result.coupon.discountPercentage });
+      setCouponInput('');
+    } catch (error) {
+      setCouponError(
+        error instanceof ApiError && error.isOffline
+          ? 'هیچ پەیوەندییەک نییە.'
+          : (error as Error).message || 'کۆدەکە دروست نییە'
+      );
+    } finally {
+      setCouponBusy(false);
+    }
+  };
+
+  const signIn = () =>
+    // The object form, not '/sign-in?next=/basket': a query string in a pushed
+    // path does not reliably reach `useLocalSearchParams`, and when it goes
+    // missing the shopper is dropped on their account page instead of back at
+    // the checkout.
+    router.push({ pathname: '/sign-in', params: { next: '/basket' } });
+
   const placeOrder = async () => {
     if (basket.lines.length === 0 || placing) return;
 
@@ -80,10 +177,15 @@ export default function BasketScreen() {
       return;
     }
 
-    if (!address.trim() || !governorate.trim()) {
-      Alert.alert('ناونیشان', 'تکایە پارێزگا و ناونیشان بنووسە بۆ گەیاندن.');
+    if (!gov || !address.trim()) {
+      Alert.alert('ناونیشان', 'تکایە پارێزگا هەڵبژێرە و ناونیشانی ورد بنووسە بۆ گەیاندن.');
       return;
     }
+
+    // Governorate - district (street), as the website writes it on the order.
+    const districtName = gov.districts.find(d => d.en === district)?.ku;
+    const fullAddress =
+      `${gov.ku}${districtName ? ` - قەزا: ${districtName}` : ''} (${address.trim()})`;
 
     setPlacing(true);
 
@@ -97,8 +199,9 @@ export default function BasketScreen() {
         channel: 'online',
         customer_name: name.trim() || user?.name,
         customer_phone: normalizePhone(phone) ?? undefined,
-        governorate: governorate.trim(),
-        shipping_address: address.trim(),
+        governorate: gov.en,
+        shipping_address: fullAddress,
+        coupon_code: coupon?.code,
       });
 
       basket.clear();
@@ -158,50 +261,11 @@ export default function BasketScreen() {
     );
   }
 
-  // Ordering needs a session: the orders endpoint is behind authentication, so
-  // without one the server would answer 401 and the shopper would see a
-  // meaningless failure after filling in their whole address.
-  if (!user) {
-    return (
-      <View style={styles.screen}>
-        <PageWash />
-
-        <View style={styles.gate}>
-          <View style={styles.gateMarkRing}>
-            <Text style={styles.gateMark}>🔑</Text>
-          </View>
-
-          <Text style={styles.gateTitle}>بۆ تەواوکردنی داواکاری بچۆ ژوورەوە</Text>
-          <Text style={styles.gateBody}>
-            کۆدێک بۆ ژمارەی مۆبایلەکەت دەنێرین. سەبەتەکەت وەک خۆی دەمێنێتەوە.
-          </Text>
-
-          <View style={styles.gateSummary}>
-            <Text style={styles.gateSummaryLabel}>{basket.itemCount} بەرهەم لە سەبەتەدا</Text>
-            <Text style={styles.gateSummaryValue}>{formatIQD(basket.subtotal)}</Text>
-          </View>
-
-          <View style={styles.gateAction}>
-            <PrimaryButton
-              label="چوونەژوورەوە بە کۆد"
-              // The object form, not '/sign-in?next=/basket': a query string in
-              // a pushed path does not reliably reach `useLocalSearchParams`,
-              // and when it goes missing the shopper is dropped on their
-              // account page instead of back at the checkout.
-              onPress={() => router.push({ pathname: '/sign-in', params: { next: '/basket' } })}
-            />
-          </View>
-
-          <Pressable style={styles.keepLooking} onPress={() => router.replace('/')}>
-            <Text style={styles.keepLookingText}>بەردەوامبوون بە گەڕان</Text>
-          </Pressable>
-        </View>
-
-        <TabBar />
-      </View>
-    );
-  }
-
+  // Like the website's basket page, the lines are always shown — a shopper who
+  // is not signed in still gets to see, edit and total what they chose. The
+  // sign-in is asked for at the one step that needs it, placing the order:
+  // the orders endpoint is behind authentication, and the order has to belong
+  // to somebody so they can track it.
   return (
     <KeyboardAvoidingView
       style={styles.screen}
@@ -210,8 +274,8 @@ export default function BasketScreen() {
       <PageWash />
 
       <View style={styles.head}>
-        <Text style={styles.headTitle}>سەبەتەکەم</Text>
         <Text style={styles.headLine}>{basket.itemCount} بەرهەم</Text>
+        <Text style={styles.headTitle}>سەبەتەی کڕینەکەم</Text>
       </View>
 
       <FlatList
@@ -219,46 +283,176 @@ export default function BasketScreen() {
         keyExtractor={line => line.key}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
-          <Line line={item} onChange={basket.setQuantity} onRemove={basket.remove} />
+          <Line
+            line={item}
+            onChange={basket.setQuantity}
+            onRemove={basket.remove}
+            onOpen={() => router.push(`/product/${item.productId}`)}
+          />
         )}
         ListFooterComponent={
-          <View style={styles.form}>
-            <Eyebrow>زانیاری گەیاندن</Eyebrow>
+          <View style={styles.after}>
+            {/* ---------------------------------------------- summary --- */}
+            <View style={styles.summary}>
+              <Text style={styles.summaryTitle}>کورتەی داواکاری</Text>
 
-            <Field placeholder="ناوی تەواو" value={name} onChange={setName} />
-            <Field
-              placeholder="ژمارەی مۆبایل"
-              value={phone}
-              onChange={setPhone}
-              keyboard="phone-pad"
-            />
-            <Field placeholder="پارێزگا" value={governorate} onChange={setGovernorate} />
-            <Field
-              placeholder="ناونیشانی ورد"
-              value={address}
-              onChange={setAddress}
-              multiline
-            />
+              {missingForFree > 0 && (
+                <View style={styles.freeBox}>
+                  <Text style={styles.freeText}>
+                    🎉 {formatIQD(missingForFree)} ماوە بۆ گەیاندنی بێ بەرامبەر
+                  </Text>
+                  <View style={styles.freeTrack}>
+                    <View
+                      style={[
+                        styles.freeFill,
+                        { width: `${Math.min(100, Math.round((goods / quote.freeOver) * 100))}%` },
+                      ]}
+                    />
+                  </View>
+                </View>
+              )}
+
+              <SummaryRow label="کۆی بەرهەمەکان" value={formatIQD(subtotal)} />
+
+              {coupon && (
+                <View style={styles.sumRow}>
+                  <Text style={[styles.sumValue, { color: colors.mintText }]}>−{formatIQD(discount)}</Text>
+                  <View style={styles.couponTag}>
+                    <Text style={styles.sumLabel}>داشکاندن ({coupon.code})</Text>
+                    <Pressable onPress={() => setCoupon(null)} hitSlop={8} accessibilityLabel="لابردنی کۆد">
+                      <Text style={styles.couponX}>✕</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+
+              <SummaryRow
+                label="گەیاندن"
+                value={quote.fee > 0 ? formatIQD(quote.fee) : 'بێ بەرامبەر'}
+                good={quote.fee <= 0}
+              />
+              <Text style={styles.sumNote}>
+                کۆتا نرخی گەیاندن بەپێی پارێزگا دیاری دەکرێت — پارێزگاکە لە خوارەوە هەڵبژێرە.
+              </Text>
+
+              <View style={styles.sumTotal}>
+                <Text style={styles.sumTotalValue}>{formatIQD(total)}</Text>
+                <Text style={styles.sumTotalLabel}>کۆی گشتی</Text>
+              </View>
+
+              {!coupon && (
+                <View style={styles.couponBlock}>
+                  <View style={styles.couponRow}>
+                    <Pressable
+                      style={[styles.couponBtn, (couponBusy || !couponInput.trim()) && { opacity: 0.45 }]}
+                      onPress={applyCoupon}
+                      disabled={couponBusy || !couponInput.trim()}
+                    >
+                      <Text style={styles.couponBtnText}>{couponBusy ? '…' : 'بەکاربێنە'}</Text>
+                    </Pressable>
+                    <TextInput
+                      style={[styles.input, styles.couponInput]}
+                      placeholder="کۆدی داشکاندن"
+                      placeholderTextColor={colors.textFaint}
+                      value={couponInput}
+                      onChangeText={text => {
+                        setCouponInput(text);
+                        setCouponError('');
+                      }}
+                      onSubmitEditing={applyCoupon}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      textAlign="right"
+                    />
+                  </View>
+                </View>
+              )}
+              {couponError ? <Text style={styles.couponError}>{couponError}</Text> : null}
+            </View>
+
+            {/* ------------------------------------- delivery details --- */}
+            {user ? (
+              <View style={styles.form}>
+                <Eyebrow>زانیاری گەیاندن</Eyebrow>
+
+                <Field placeholder="ناوی تەواو" value={name} onChange={setName} />
+                <Field
+                  placeholder="ژمارەی مۆبایل"
+                  value={phone}
+                  onChange={setPhone}
+                  keyboard="phone-pad"
+                />
+                <Select
+                  title="پارێزگا"
+                  placeholder="پارێزگا هەڵبژێرە"
+                  value={governorate}
+                  options={GOVERNORATES.map(g => ({ id: g.en, label: g.ku }))}
+                  onChange={next => {
+                    setGovernorate(next);
+                    setDistrict('');
+                  }}
+                />
+                <Select
+                  title="قەزا / ناوچە"
+                  placeholder="قەزا / ناوچە هەڵبژێرە"
+                  value={district}
+                  options={(gov?.districts ?? []).map(d => ({ id: d.en, label: d.ku }))}
+                  onChange={setDistrict}
+                  disabled={!gov || gov.districts.length === 0}
+                />
+                <Field
+                  placeholder="ناونیشانی ورد (گەڕەک، کۆڵان، خاڵی دیار)"
+                  value={address}
+                  onChange={setAddress}
+                  multiline
+                />
+              </View>
+            ) : (
+              <View style={styles.guest}>
+                <Text style={styles.guestTitle}>🔑 بۆ تەواوکردنی داواکاری بچۆ ژوورەوە</Text>
+                <Text style={styles.guestBody}>
+                  کۆدێک بۆ ژمارەی مۆبایلەکەت دەنێرین. سەبەتەکەت وەک خۆی دەمێنێتەوە.
+                </Text>
+              </View>
+            )}
+
+            <Pressable style={styles.keepLooking} onPress={() => router.replace('/products')}>
+              <Text style={styles.keepLookingText}>بەردەوامبە بە کڕین ←</Text>
+            </Pressable>
           </View>
         }
       />
 
       <View style={styles.footer}>
         <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>کۆی بەرهەمەکان</Text>
-          <Text style={styles.totalValue}>{formatIQD(basket.subtotal)}</Text>
+          <Text style={styles.totalValue}>{formatIQD(total)}</Text>
+          <Text style={styles.totalLabel}>کۆی گشتی</Text>
         </View>
 
-        <Text style={styles.note}>کرێی گەیاندن لەسەر پارێزگاکە دیاری دەکرێت.</Text>
-
         <PrimaryButton
-          label={placing ? 'دەنێردرێت…' : 'جێبەجێکردنی داواکاری'}
-          onPress={placeOrder}
+          label={
+            user
+              ? placing ? 'دەنێردرێت…' : 'جێبەجێکردنی داواکاری'
+              : 'بەردەوامبە — چوونەژوورەوە بە مۆبایل'
+          }
+          onPress={user ? placeOrder : signIn}
           busy={placing}
         />
       </View>
+
+      <TabBar />
     </KeyboardAvoidingView>
+  );
+}
+
+function SummaryRow({ label, value, good }: { label: string; value: string; good?: boolean }) {
+  return (
+    <View style={styles.sumRow}>
+      <Text style={[styles.sumValue, good && { color: colors.mintText }]}>{value}</Text>
+      <Text style={styles.sumLabel}>{label}</Text>
+    </View>
   );
 }
 
@@ -293,22 +487,26 @@ function Line({
   line,
   onChange,
   onRemove,
+  onOpen,
 }: {
   line: BasketLine;
   onChange: (key: string, quantity: number) => void;
   onRemove: (key: string) => void;
+  onOpen: () => void;
 }) {
   const atLimit = line.stock != null && line.quantity >= line.stock;
 
   return (
     <View style={styles.line}>
-      <MediaWash wash={mediaWash(line.productId)} style={styles.thumb}>
-        {line.imageUrl ? (
-          <Image source={{ uri: line.imageUrl }} style={styles.thumbImage} contentFit="cover" />
-        ) : (
-          <Text style={styles.thumbMark}>👕</Text>
-        )}
-      </MediaWash>
+      <Pressable onPress={onOpen} accessibilityLabel={line.name}>
+        <MediaWash wash={mediaWash(line.productId)} style={styles.thumb}>
+          {line.imageUrl ? (
+            <Image source={{ uri: line.imageUrl }} style={styles.thumbImage} contentFit="cover" />
+          ) : (
+            <Text style={styles.thumbMark}>👕</Text>
+          )}
+        </MediaWash>
+      </Pressable>
 
       <View style={styles.lineInfo}>
         <Text style={styles.lineName} numberOfLines={2}>
@@ -429,51 +627,74 @@ const styles = StyleSheet.create({
   totalRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'baseline' },
   totalLabel: { ...typography.heading, color: colors.textMuted },
   totalValue: { fontSize: 24, fontFamily: fonts.bold, color: colors.text, lineHeight: 34 },
-  note: { ...typography.tiny, color: colors.textFaint, textAlign: 'right' },
 
-  gate: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    padding: spacing.xl,
-  },
-  gateMarkRing: {
-    width: 84,
-    height: 84,
-    borderRadius: radius.pill,
+  after: { gap: spacing.lg, marginTop: spacing.xs },
+
+  summary: {
     backgroundColor: colors.surface,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
+    padding: spacing.lg,
+    gap: spacing.xs,
     ...shadow.card,
   },
-  gateMark: { fontSize: 36, lineHeight: 44 },
-  gateTitle: { ...typography.title, color: colors.text, textAlign: 'center' },
-  gateBody: {
-    ...typography.body,
-    color: colors.textMuted,
-    textAlign: 'center',
-    maxWidth: 300,
-    marginBottom: spacing.md,
-  },
-  gateSummary: {
-    flexDirection: 'row-reverse',
-    alignItems: 'baseline',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+  summaryTitle: { ...typography.heading, color: colors.text, textAlign: 'right', marginBottom: spacing.xs },
+  freeBox: {
+    backgroundColor: colors.sunnySoft,
+    borderWidth: 1,
+    borderColor: colors.sunnyLine,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadow.card,
+    padding: spacing.md,
+    gap: spacing.sm,
+    marginBottom: spacing.xs,
   },
-  gateSummaryLabel: { ...typography.small, color: colors.textMuted },
-  gateSummaryValue: { ...typography.price, color: colors.brandText },
-  gateAction: { alignSelf: 'stretch', maxWidth: 300, marginTop: spacing.lg },
-  keepLooking: { paddingVertical: spacing.md },
+  freeText: { ...typography.small, color: colors.text, textAlign: 'right' },
+  freeTrack: { height: 8, borderRadius: radius.pill, backgroundColor: colors.sunnyLine, overflow: 'hidden' },
+  freeFill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.mint },
+  sumRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
+  sumLabel: { ...typography.small, color: colors.textMuted },
+  sumValue: { ...typography.small, fontFamily: fonts.bold, color: colors.text },
+  sumNote: { ...typography.tiny, color: colors.textFaint, textAlign: 'right' },
+  couponTag: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
+  couponX: { fontSize: 13, color: colors.textFaint },
+  sumTotal: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    borderTopWidth: 2,
+    borderTopColor: colors.borderStrong,
+    borderStyle: 'dashed',
+    marginTop: spacing.sm,
+    paddingTop: spacing.md,
+  },
+  sumTotalLabel: { ...typography.heading, color: colors.text },
+  sumTotalValue: { fontSize: 22, fontFamily: fonts.bold, color: colors.brandText, lineHeight: 32 },
+  couponBlock: { marginTop: spacing.md },
+  couponRow: { flexDirection: 'row-reverse', gap: spacing.sm, alignItems: 'center' },
+  couponInput: { flex: 1, alignSelf: 'auto' },
+  couponBtn: {
+    minHeight: TOUCH_TARGET + 2,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  couponBtnText: { ...typography.small, color: '#fff', fontFamily: fonts.bold },
+  couponError: { ...typography.tiny, color: colors.danger, textAlign: 'right', marginTop: spacing.xs },
+
+  guest: {
+    backgroundColor: colors.brandSoft,
+    borderWidth: 1,
+    borderColor: colors.brandLine,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.xs,
+    alignItems: 'flex-end',
+  },
+  guestTitle: { ...typography.heading, color: colors.text, textAlign: 'right' },
+  guestBody: { ...typography.small, color: colors.textMuted, textAlign: 'right' },
+  keepLooking: { alignSelf: 'center', paddingVertical: spacing.sm },
   keepLookingText: { ...typography.small, color: colors.textMuted },
 });
