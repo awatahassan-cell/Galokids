@@ -54,6 +54,11 @@ interface Shared {
   uuidCounter: number;
   apiCalls: { body: unknown }[];
   behaviour: () => Promise<unknown>;
+  /** What the catalogue endpoints answer, scripted by the test. */
+  catalogue: {
+    products: (...args: any[]) => Promise<unknown>;
+    productsChangedSince: (...args: any[]) => Promise<unknown>;
+  };
   ApiError: typeof ApiErrorStub;
 }
 
@@ -89,6 +94,10 @@ function shared(): Shared {
       apiCalls: [],
       behaviour: async () => {
         throw new Error('no behaviour set');
+      },
+      catalogue: {
+        products: async () => ({ data: [], last_page: 1 }),
+        productsChangedSince: async () => ({ data: [], last_page: 1 }),
       },
       // One class object, so `instanceof` holds across both instantiations.
       ApiError: ApiErrorStub,
@@ -146,8 +155,14 @@ export const coreStub = {
       return state.behaviour();
     },
   },
+  // Accessors onto the shared state, for the same reason as everything above:
+  // the test file and the app's code load this module separately, and a plain
+  // property set by one was never seen by the other — so a test that scripted
+  // the catalogue was in fact scripting nothing.
   catalogue: {
-    products: async () => ({ data: [], last_page: 1 }),
-    productsChangedSince: async () => ({ data: [], last_page: 1 }),
+    get products() { return shared().catalogue.products; },
+    set products(next: (...args: any[]) => Promise<unknown>) { shared().catalogue.products = next; },
+    get productsChangedSince() { return shared().catalogue.productsChangedSince; },
+    set productsChangedSince(next: (...args: any[]) => Promise<unknown>) { shared().catalogue.productsChangedSince = next; },
   },
 };

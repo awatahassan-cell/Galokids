@@ -29,17 +29,24 @@ const PRESETS = [10, 15, 20, 25, 30, 40, 50];
 
 export function DiscountSheet({
   ids,
+  productName,
   onClose,
   onDone,
 }: {
   /** Ticked products, if any. */
   ids: number[];
+  /** Set when the sheet is for ONE product: the scope is then that product and nothing else. */
+  productName?: string;
   onClose: () => void;
   onDone: () => void;
 }) {
+  const single = !!productName;
+  // A percentage of the price, or a fixed number of dinar off it.
+  const [kind, setKind] = useState<'percent' | 'fixed'>('percent');
   const [percent, setPercent] = useState(20);
   const [custom, setCustom] = useState('');
-  const [scope, setScope] = useState<'all' | 'category' | 'ids'>(ids.length > 0 ? 'ids' : 'all');
+  const [amount, setAmount] = useState('');
+  const [scope, setScope] = useState<'all' | 'category' | 'ids'>(single || ids.length > 0 ? 'ids' : 'all');
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryId, setCategoryId] = useState('');
   const [keepExisting, setKeepExisting] = useState(false);
@@ -55,7 +62,12 @@ export function DiscountSheet({
     }).catch(() => {});
   }, []);
 
-  const input = useMemo<Omit<BulkDiscountInput, 'percent'>>(() => ({
+  const figure = kind === 'percent' ? percent : Number(amount || 0);
+  const usable = kind === 'percent' ? figure >= 1 && figure <= 90 : figure > 0;
+  // What the figure reads as, for the messages.
+  const figureLabel = kind === 'percent' ? `٪${figure}` : formatIQD(figure);
+
+  const input = useMemo<Omit<BulkDiscountInput, 'percent' | 'amount' | 'discount_type'>>(() => ({
     scope,
     ...(scope === 'category' ? { category_id: Number(categoryId) } : {}),
     ...(scope === 'ids' ? { ids } : {}),
@@ -66,27 +78,36 @@ export function DiscountSheet({
   // Live preview, re-asked whenever a choice changes.
   useEffect(() => {
     if (scope === 'category' && !categoryId) return;
-    if (!(percent >= 1 && percent <= 90)) { setPreview(null); return; }
+    if (!usable) { setPreview(null); return; }
 
     let live = true;
     const timer = setTimeout(() => {
-      backoffice.bulkDiscount({ ...input, percent, dry_run: true })
+      backoffice.bulkDiscount({ ...request(figure), dry_run: true })
         .then(result => { if (live) { setPreview(result); setError(null); } })
         .catch(e => { if (live) { setPreview(null); setError((e as Error).message); } });
     }, 250);
 
     return () => { live = false; clearTimeout(timer); };
-  }, [percent, input, scope, categoryId]);
+  }, [kind, figure, usable, input, scope, categoryId]);
 
   const scopeLabel =
-    scope === 'all' ? 'هەموو کاڵاکان' : scope === 'ids' ? `${ids.length} کاڵای هەڵبژێردراو` : 'ئەم بەشە';
+    single ? `«${productName}»` : scope === 'all' ? 'هەموو کاڵاکان' : scope === 'ids' ? `${ids.length} کاڵای هەڵبژێردراو` : 'ئەم بەشە';
 
-  const run = async (pct: number) => {
+  // The server wants the figure for the chosen kind, zero included: leaving it
+  // out is refused rather than guessed, because "zero" removes every discount.
+  const request = (value: number): BulkDiscountInput => ({
+    ...input,
+    discount_type: kind === 'percent' ? 'percentage' : 'fixed',
+    percent: kind === 'percent' ? value : 0,
+    amount: kind === 'fixed' ? value : 0,
+  });
+
+  const run = async (value: number) => {
     setBusy(true);
     try {
-      const result = await backoffice.bulkDiscount({ ...input, percent: pct });
+      const result = await backoffice.bulkDiscount(request(value));
       Alert.alert(
-        pct > 0 ? 'داشکاندن جێبەجێ کرا' : 'داشکاندن لابرا',
+        value > 0 ? 'داشکاندن جێبەجێ کرا' : 'داشکاندن لابرا',
         `${result.affected} کاڵا گۆڕدرا.`
       );
       onDone();
@@ -100,10 +121,10 @@ export function DiscountSheet({
   const apply = () =>
     Alert.alert(
       'داشکاندن جێبەجێ بکرێت؟',
-      `٪${percent} داشکاندن بۆ ${preview?.affected ?? 0} کاڵا (${scopeLabel}). نرخی ئاسایی ناگۆڕدرێت و دەتوانیت هەر کاتێک لابیبەیت.`,
+      `${figureLabel} داشکاندن بۆ ${preview?.affected ?? 0} کاڵا (${scopeLabel}). نرخی ئاسایی ناگۆڕدرێت و دەتوانیت هەر کاتێک لابیبەیت.`,
       [
         { text: 'نەخێر', style: 'cancel' },
-        { text: 'جێبەجێ بکە', onPress: () => run(percent) },
+        { text: 'جێبەجێ بکە', onPress: () => run(figure) },
       ]
     );
 
@@ -118,27 +139,44 @@ export function DiscountSheet({
     );
 
   return (
-    <Sheet title="داشکاندنی کۆمەڵ" onClose={onClose}>
-      <Group title="چەند سەدا؟">
+    <Sheet title={single ? `داشکاندن: ${productName}` : 'داشکاندنی کۆمەڵ'} onClose={onClose}>
+      <Group title="جۆری داشکاندن">
         <Chips
-          options={PRESETS.map(p => ({ id: String(p), label: `%${p}` }))}
-          value={custom ? '' : String(percent)}
-          onChange={v => { setCustom(''); setPercent(Number(v)); }}
+          options={[{ id: 'percent', label: 'ڕێژە (٪)' }, { id: 'fixed', label: 'بڕی سابت (دینار)' }]}
+          value={kind}
+          onChange={v => setKind(v as typeof kind)}
         />
-        <Labeled label="یان سەدای تر (١ تا ٩٠)">
-          <Field
-            value={custom}
-            numeric
-            placeholder="٣٥"
-            onChange={text => {
-              const clean = text.replace(/[^\d]/g, '');
-              setCustom(clean);
-              if (clean) setPercent(Number(clean));
-            }}
-          />
-        </Labeled>
       </Group>
 
+      {kind === 'percent' ? (
+        <Group title="چەند سەدا؟">
+          <Chips
+            options={PRESETS.map(p => ({ id: String(p), label: `%${p}` }))}
+            value={custom ? '' : String(percent)}
+            onChange={v => { setCustom(''); setPercent(Number(v)); }}
+          />
+          <Labeled label="یان سەدای تر (١ تا ٩٠)">
+            <Field
+              value={custom}
+              numeric
+              placeholder="٣٥"
+              onChange={text => {
+                const clean = text.replace(/[^\d]/g, '');
+                setCustom(clean);
+                if (clean) setPercent(Number(clean));
+              }}
+            />
+          </Labeled>
+        </Group>
+      ) : (
+        <Group title="چەند دینار کەم بکرێتەوە؟">
+          <Labeled label="بڕی کەمکردنەوە لە هەر کاڵایەک (دینار)">
+            <Field value={amount} numeric placeholder="٣٠٠٠" onChange={text => setAmount(text.replace(/[^\d]/g, ''))} />
+          </Labeled>
+        </Group>
+      )}
+
+      {!single && (
       <Group title="لەسەر چی؟">
         <Chips
           options={[
@@ -157,6 +195,7 @@ export function DiscountSheet({
           />
         )}
       </Group>
+      )}
 
       <Group title="ڕێکخستن">
         <Labeled label="ئەوانەی داشکاندنی دەستیان هەیە">
@@ -217,7 +256,7 @@ export function DiscountSheet({
 
       <View style={sheetStyles.actions}>
         <Button
-          label={busy ? '…' : `جێبەجێکردنی %${percent}`}
+          label={busy ? '…' : `جێبەجێکردنی ${figureLabel}`}
           onPress={apply}
           disabled={busy || !preview || preview.affected === 0}
         />

@@ -145,9 +145,11 @@ export async function searchProducts(term: string, limit = 30): Promise<LocalPro
   const query = `%${term.trim()}%`;
 
   return conn.getAllAsync<LocalProduct>(
+    // No "is active" filter. A product the shop has hidden is hidden from the
+    // ONLINE shop only; the till may still sell it, and the back-office list has
+    // to show it to be able to bring it back. (Scanning never filtered either.)
     `SELECT * FROM products
-     WHERE is_active = 1
-       AND (name LIKE ? OR name_ku LIKE ? OR name_ar LIKE ? OR sku LIKE ?)
+     WHERE (name LIKE ? OR name_ku LIKE ? OR name_ar LIKE ? OR sku LIKE ?)
      ORDER BY name
      LIMIT ?`,
     query,
@@ -174,7 +176,6 @@ export async function browseProducts(limit = 60): Promise<LocalProduct[]> {
 
   return conn.getAllAsync<LocalProduct>(
     `SELECT * FROM products
-     WHERE is_active = 1
      ORDER BY updated_at DESC, name
      LIMIT ?`,
     limit

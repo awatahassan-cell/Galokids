@@ -14,7 +14,7 @@
  * So each app reads it in its own code, which is not in node_modules, and
  * hands the result to `configureApi`. See `useSession` / `useAccount`.
  */
-export const API_BASE_URL = 'https://galo.prodental.dev/API/api';
+export const API_BASE_URL = 'https://galokids.com/API/api';
 
 /** The till's own name, printed on receipts and used for invoice numbers. */
 export const DEVICE_ID_KEY = 'galokids.device_id';

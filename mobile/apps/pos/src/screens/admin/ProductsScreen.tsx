@@ -37,6 +37,8 @@ export default function ProductsScreen() {
   const { syncNow } = useSync();
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [discounting, setDiscounting] = useState(false);
+  // A single product's discount, opened from its own row.
+  const [discountOne, setDiscountOne] = useState<{ id: number; name: string } | null>(null);
 
   const [term, setTerm] = useState('');
   const [products, setProducts] = useState<LocalProduct[]>([]);
@@ -234,11 +236,32 @@ export default function ProductsScreen() {
               <View style={{ gap: spacing.sm }}>
                 <Variations list={variations} />
                 {can('products.manage') && (
-                  <Button label="دەستکاریکردن" tone="quiet" onPress={() => setEditing(product.id)} />
+                  <View style={styles.actions}>
+                    <Button label="دەستکاریکردن" tone="quiet" onPress={() => setEditing(product.id)} />
+                    <Button
+                      label={product.discount_price ? 'گۆڕینی داشکاندن' : 'داشکاندن'}
+                      tone="quiet"
+                      onPress={() => setDiscountOne({ id: product.id, name: product.name_ku || product.name })}
+                    />
+                  </View>
                 )}
               </View>
             ) : null
           }
+        />
+      )}
+
+      {discountOne && (
+        <DiscountSheet
+          ids={[discountOne.id]}
+          productName={discountOne.name}
+          onClose={() => setDiscountOne(null)}
+          onDone={async () => {
+            setDiscountOne(null);
+            // Same as the bulk one: the till sells from this device's copy.
+            await syncNow({ pullCatalogue: true });
+            load(term);
+          }}
         />
       )}
 

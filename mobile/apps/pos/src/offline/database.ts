@@ -117,9 +117,15 @@ export async function setMeta(key: string, value: string): Promise<void> {
 export async function resetCatalogue(): Promise<void> {
   const conn = await db();
   await conn.execAsync('DELETE FROM variations; DELETE FROM products;');
-  await conn.runAsync('DELETE FROM meta WHERE key = ?', SYNC_CURSOR_KEY);
+  await conn.runAsync('DELETE FROM meta WHERE key IN (?, ?)', SYNC_CURSOR_KEY, FULL_PULL_UNFINISHED_KEY);
 }
 
 export const SYNC_CURSOR_KEY = 'catalogue.updated_since';
+/**
+ * Set while a first full download is under way and cleared when it ends. If the
+ * app is still holding it on the next sync, the download never finished and has
+ * to be done again from the start.
+ */
+export const FULL_PULL_UNFINISHED_KEY = 'catalogue.full_pull_unfinished';
 export const DEVICE_PREFIX_KEY = 'device.prefix';
 export const RECEIPT_COUNTER_KEY = 'device.receipt_counter';

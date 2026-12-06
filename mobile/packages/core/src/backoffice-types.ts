@@ -371,10 +371,14 @@ export interface ExchangeResult {
   replacement_order: { id: number; invoice_no: string | null };
 }
 
-/** `POST /products/bulk-discount`: one percentage off the catalogue. */
+/** `POST /products/bulk-discount`: a percentage or a fixed amount off the catalogue. */
 export interface BulkDiscountInput {
-  /** 1–90 to discount; 0 takes every discount in scope off again. */
-  percent: number;
+  /** Which kind of discount. Left out, it is a percentage. */
+  discount_type?: 'percentage' | 'fixed';
+  /** 1–90 for a percentage; 0 takes every discount in scope off again. Required for `percentage`. */
+  percent?: number;
+  /** Dinar off each price, for `fixed`; 0 takes every discount in scope off again. Required for `fixed`. */
+  amount?: number;
   scope: 'all' | 'category' | 'ids';
   category_id?: number;
   ids?: number[];

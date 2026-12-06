@@ -1,5 +1,5 @@
 import { ApiError, catalogue as catalogueApi } from '@galokids/core';
-import { getMeta, setMeta, SYNC_CURSOR_KEY } from './database';
+import { FULL_PULL_UNFINISHED_KEY, getMeta, setMeta, SYNC_CURSOR_KEY } from './database';
 import { catalogueSize, upsertProducts } from './catalogue';
 import { outboxCounts, pendingSales, pushSale } from './outbox';
 
@@ -84,17 +84,43 @@ export async function sync(options: { pullCatalogue?: boolean } = {}): Promise<S
 }
 
 /**
+ * How far back a "changed since" read looks past the cursor.
+ *
+ * The server compares whole seconds and its answer is "later than", so a row
+ * written in the same second as the cursor — after we had already read that
+ * second — is never returned. Reading a couple of seconds early costs a few
+ * rows read twice, which the upserts make harmless, and closes the gap.
+ */
+const OVERLAP_MS = 2000;
+
+const earlier = (cursor: string): string => {
+  const time = Date.parse(cursor);
+  return Number.isNaN(time) ? cursor : new Date(time - OVERLAP_MS).toISOString();
+};
+
+/**
  * Bring down what changed since last time.
  *
- * The cursor is only moved once a page has actually been written, so an
- * interrupted sync re-reads that page rather than skipping it. Re-reading is
- * harmless — the writes are upserts — and skipping would leave the till
- * selling at a price the shop has changed.
+ * A first full download is not a series of changes: the server lists the
+ * catalogue newest-created first, not in the order it was updated. If the
+ * cursor were saved after each page and the signal dropped after page one, the
+ * next sync would see products and a cursor, ask only for changes, and the
+ * older products on the pages never fetched would never arrive. So a full
+ * download only saves its cursor once the last page is written, and is marked
+ * unfinished until then — an unfinished one is simply started again.
+ *
+ * A delta, which IS in update order, saves after every page: the cursor is only
+ * moved once a page has actually been written, so an interrupted sync re-reads
+ * that page rather than skipping it.
  */
 async function pullCatalogue(): Promise<number> {
-  const empty = (await catalogueSize()).products === 0;
-  const since = empty ? null : await getMeta(SYNC_CURSOR_KEY);
+  const unfinished = (await getMeta(FULL_PULL_UNFINISHED_KEY)) === '1';
+  const full = unfinished || (await catalogueSize()).products === 0;
+  const since = full ? null : await getMeta(SYNC_CURSOR_KEY);
 
+  if (full) await setMeta(FULL_PULL_UNFINISHED_KEY, '1');
+
+  const startedAt = new Date().toISOString();
   let page = 1;
   let written = 0;
   let newestSeen = since;
@@ -102,7 +128,7 @@ async function pullCatalogue(): Promise<number> {
   // A hard stop: a cursor that somehow never advances must not loop forever.
   for (let guard = 0; guard < 200; guard += 1) {
     const response = since
-      ? await catalogueApi.productsChangedSince(since, page, 100)
+      ? await catalogueApi.productsChangedSince(earlier(since), page, 100)
       : await catalogueApi.products({ page, limit: 100, includeInactive: true });
 
     const products = response.data ?? [];
@@ -115,16 +141,23 @@ async function pullCatalogue(): Promise<number> {
       if (!newestSeen || product.updated_at > newestSeen) newestSeen = product.updated_at;
     }
 
-    // Written, so it is safe to remember we have it.
-    if (newestSeen) await setMeta(SYNC_CURSOR_KEY, newestSeen);
+    // A delta may remember its progress as it goes; a full download may not.
+    if (!full && newestSeen) await setMeta(SYNC_CURSOR_KEY, newestSeen);
 
     if (page >= (response.last_page ?? 1)) break;
     page += 1;
   }
 
-  // A first full pull has no "newest changed" to go on until something is
-  // written; start the clock now so the next sync asks for a difference.
-  if (!newestSeen) await setMeta(SYNC_CURSOR_KEY, new Date().toISOString());
+  if (full) {
+    // Every page is in. From the earlier of "when we started" and "the newest
+    // thing seen", so anything changed while we were downloading is asked for
+    // again next time rather than assumed to be in the copy.
+    const cursor = newestSeen && newestSeen < startedAt ? newestSeen : startedAt;
+    await setMeta(SYNC_CURSOR_KEY, cursor);
+    await setMeta(FULL_PULL_UNFINISHED_KEY, '0');
+  } else if (!newestSeen) {
+    await setMeta(SYNC_CURSOR_KEY, new Date().toISOString());
+  }
 
   return written;
 }

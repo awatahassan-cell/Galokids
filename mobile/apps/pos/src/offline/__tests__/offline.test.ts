@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { apiCalls, coreStub, whenCreatingOrder } from './harness';
 
 import { enqueueSale, pendingSales, pushSale, outboxCounts, retryRejected, nextInvoiceNumber, setDevicePrefix } from '../outbox';
-import { upsertProducts, findByBarcode, catalogueSize, decrementLocalStock, variationsFor } from '../catalogue';
+import { upsertProducts, findByBarcode, catalogueSize, decrementLocalStock, variationsFor, searchProducts, browseProducts } from '../catalogue';
 import { sync } from '../sync';
+import { FULL_PULL_UNFINISHED_KEY, SYNC_CURSOR_KEY, getMeta, resetCatalogue, setMeta } from '../database';
 
 const { ApiError } = coreStub;
 
@@ -277,6 +278,86 @@ await test('a sync with no signal stops instead of timing out on every sale', as
   assert.equal(result.problem, 'offline');
   assert.equal(apiCalls.length, 1, 'it gives up after the first failure, not after every sale');
   assert.ok(result.stillPending >= 3, 'and nothing is lost');
+});
+
+
+console.log('\n— a catalogue download that gets interrupted —');
+
+const fixture = (id: number, updatedAt: string) => ({
+  id, name: `P${id}`, name_ku: null, name_ar: null, description: null, description_ku: null, description_ar: null,
+  price: 1000, discount_price: null, image_url: null, images: [], gender: 0, sku: `S${id}`, barcode: `B${id}`,
+  category_id: 1, is_active: true, updated_at: updatedAt,
+  variations: [{ id: id * 10, product_id: id, color: null, size: null, stock_quantity: 5, sku: null, barcode: null, price_override: null }],
+}) as any;
+
+await test('a first download cut off after page one is started again, not carried on as changes', async () => {
+  await resetCatalogue();
+  whenCreatingOrder(async () => ({ id: 1 }));
+
+  // The server lists newest-created first, so the older product sits on page 2.
+  coreStub.catalogue.products = (async ({ page }: { page: number }) => {
+    if (page === 1) return { data: [fixture(101, '2026-11-20T10:00:00Z')], last_page: 2 };
+    throw new ApiError('no signal', 0);
+  }) as any;
+  coreStub.catalogue.productsChangedSince = (async () => { throw new Error('must not ask for changes yet'); }) as any;
+
+  const first = await sync();
+  assert.equal(first.problem, 'offline');
+  assert.equal((await catalogueSize()).products, 1, 'page one is kept');
+  assert.equal(await getMeta(SYNC_CURSOR_KEY), null, 'but no cursor is saved from half a download');
+  assert.equal(await getMeta(FULL_PULL_UNFINISHED_KEY), '1');
+
+  // Back online. The device has a product and must still do a FULL download.
+  const asked: string[] = [];
+  coreStub.catalogue.products = (async ({ page }: { page: number }) => {
+    asked.push(`full:${page}`);
+    return page === 1
+      ? { data: [fixture(101, '2026-11-20T10:00:00Z')], last_page: 2 }
+      : { data: [fixture(102, '2026-11-01T10:00:00Z')], last_page: 2 };
+  }) as any;
+  coreStub.catalogue.productsChangedSince = (async () => { asked.push('delta'); return { data: [], last_page: 1 }; }) as any;
+
+  await sync();
+
+  assert.deepEqual(asked, ['full:1', 'full:2'], 'it restarted the full download');
+  assert.equal((await catalogueSize()).products, 2, 'the older product arrived');
+  assert.equal(await getMeta(FULL_PULL_UNFINISHED_KEY), '0');
+  assert.ok(await getMeta(SYNC_CURSOR_KEY), 'now a cursor exists');
+});
+
+await test('after a finished download only changes are asked for', async () => {
+  const asked: string[] = [];
+  coreStub.catalogue.products = (async () => { asked.push('full'); return { data: [], last_page: 1 }; }) as any;
+  coreStub.catalogue.productsChangedSince = (async () => { asked.push('delta'); return { data: [], last_page: 1 }; }) as any;
+
+  await sync();
+
+  assert.deepEqual(asked, ['delta']);
+});
+
+await test('changes are read from a moment before the cursor so a same-second write is not missed', async () => {
+  const cursor = '2026-11-20T10:00:10.000Z';
+  await setMeta(SYNC_CURSOR_KEY, cursor);
+
+  let since = '';
+  coreStub.catalogue.productsChangedSince = (async (s: string) => { since = s; return { data: [], last_page: 1 }; }) as any;
+
+  await sync();
+
+  assert.ok(since, 'a delta was requested');
+  assert.ok(Date.parse(since) < Date.parse(cursor), `asked from ${since}, which is not before ${cursor}`);
+  assert.ok(Date.parse(cursor) - Date.parse(since) <= 5000, 'only a little before');
+});
+
+
+console.log('\n— a product hidden from the website —');
+
+await test('the till can find and sell a product that is only hidden from the online shop', async () => {
+  await upsertProducts([{ ...fixture(301, '2026-11-21T10:00:00Z'), name: 'Hidden Coat', sku: 'HID301', barcode: 'HID301', is_active: false }]);
+
+  assert.ok((await searchProducts('Hidden Coat')).some(p => p.id === 301), 'typed search finds it');
+  assert.ok((await browseProducts(200)).some(p => p.id === 301), 'the grid lists it');
+  assert.ok(await findByBarcode('HID301'), 'and so does a scan');
 });
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
