@@ -494,6 +494,18 @@ class ProductController extends Controller
         ]);
 
         $discountType = $data['discount_type'] ?? 'percentage';
+
+        // The figure for the chosen kind must be present — zero included, which
+        // is how "take the discounts off" is asked for. Leaving it out used to
+        // read as zero, so a request that forgot it stripped every discount in
+        // the shop instead of being refused.
+        $needed = $discountType === 'fixed' ? 'amount' : 'percent';
+        if (!isset($data[$needed])) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                $needed => ["The {$needed} field is required (use 0 to remove discounts)."],
+            ]);
+        }
+
         $percent = (float) ($data['percent'] ?? 0);
         $amount = (float) ($data['amount'] ?? 0);
         $roundTo = (int) ($data['round_to'] ?? 250);
