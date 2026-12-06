@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Shirt, ShoppingBasket, Truck, X } from 'lucide-react-native';
+import { Shirt, ShoppingBasket, Trash2, Truck, X } from 'lucide-react-native';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { TextInput } from '@/components/TextInput';
 import { Image } from 'expo-image';
@@ -539,19 +539,28 @@ function Line({
             </Pressable>
           </View>
 
-          {atLimit ? <Text style={styles.limitNote}>تەنیا {line.stock} دانە ماوە</Text> : null}
-
-          <Pressable style={styles.remove} onPress={() => onRemove(line.key)} hitSlop={12}>
-            <Text style={styles.removeText}>سڕینەوە</Text>
-          </Pressable>
         </View>
+
+        {atLimit ? <Text style={styles.limitNote}>تەنیا {line.stock} دانە ماوە</Text> : null}
       </View>
+
+      {/* A bin in the card's corner rather than a word beside the stepper: the
+          word and the stock note did not both fit on a narrow phone. */}
+      <Pressable
+        style={({ pressed }) => [styles.trash, pressed && { opacity: 0.6 }]}
+        onPress={() => onRemove(line.key)}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel="سڕینەوە لە سەبەتە"
+      >
+        <Trash2 size={18} color={colors.danger} strokeWidth={2} />
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  limitNote: { fontSize: 11.5, fontFamily: fonts.semibold, color: colors.sunnyText, lineHeight: 18 },
+  limitNote: { ...typography.tiny, color: colors.sunnyText, textAlign: 'right' },
   screen: { flex: 1, backgroundColor: colors.background },
 
   head: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, alignItems: 'flex-end' },
@@ -574,7 +583,8 @@ const styles = StyleSheet.create({
   thumbImage: { width: '100%', height: '100%' },
   thumbMark: { fontSize: 26 },
   lineInfo: { flex: 1, alignItems: 'flex-end', gap: 2 },
-  lineName: { ...typography.body, color: colors.text, textAlign: 'right' },
+  // Clear of the bin in the corner.
+  lineName: { ...typography.body, color: colors.text, textAlign: 'right', alignSelf: 'stretch', paddingLeft: 44 },
   lineVariation: { ...typography.tiny, color: colors.textMuted },
   linePrice: { ...typography.price, color: colors.brandText, marginTop: 2 },
 
@@ -584,7 +594,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginTop: spacing.xs,
     alignSelf: 'stretch',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
   },
   stepper: {
     flexDirection: 'row-reverse',
@@ -606,8 +616,17 @@ const styles = StyleSheet.create({
   },
   stepText: { fontSize: 17, fontFamily: fonts.bold, color: colors.brandText, lineHeight: 22 },
   quantity: { minWidth: 22, textAlign: 'center', ...typography.heading, color: colors.text },
-  remove: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-  removeText: { ...typography.tiny, color: colors.danger },
+  trash: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: spacing.sm,
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   form: { gap: spacing.sm, marginTop: spacing.lg, alignItems: 'flex-end' },
   input: {
