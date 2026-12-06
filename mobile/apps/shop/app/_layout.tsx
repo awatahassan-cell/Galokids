@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AccountProvider } from '@/state/useAccount';
 import { BasketProvider } from '@/state/useBasket';
 import { QuickAddProvider } from '@/state/useQuickAdd';
@@ -43,20 +43,25 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <AccountProvider>
-        <BasketProvider>
-          <WishlistProvider>
-            <QuickAddProvider>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.background },
-                }}
-              />
-            </QuickAddProvider>
-          </WishlistProvider>
-        </BasketProvider>
-      </AccountProvider>
+      <SafeAreaView
+        style={{ flex: 1, backgroundColor: colors.background }}
+        edges={['top', 'bottom', 'left', 'right']}
+      >
+        <AccountProvider>
+          <BasketProvider>
+            <WishlistProvider>
+              <QuickAddProvider>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.background },
+                  }}
+                />
+              </QuickAddProvider>
+            </WishlistProvider>
+          </BasketProvider>
+        </AccountProvider>
+      </SafeAreaView>
     </SafeAreaProvider>
   );
 }

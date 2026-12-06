@@ -19,6 +19,9 @@ config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(workspaceRoot, 'node_modules'),
 ];
+config.resolver.extraNodeModules = {
+  '@galokids/core': path.resolve(workspaceRoot, 'packages/core'),
+};
 config.resolver.disableHierarchicalLookup = true;
 
 // SQLite on the web ships as WebAssembly, and Metro treats an unknown
