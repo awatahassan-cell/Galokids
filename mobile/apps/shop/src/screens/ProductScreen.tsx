@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ArrowRight, Heart, Share2, Shirt } from 'lucide-react-native';
 import { FlatList, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { TextInput } from '@/components/TextInput';
 import { Image } from 'expo-image';
@@ -137,6 +138,7 @@ export default function ProductScreen() {
             (sizesList.length === 0 || (v.size ?? null) === size)
         ) ?? null);
 
+  const sizesAll = [...new Set(options.map(v => v.size).filter((z): z is string => !!z))];
   const stockOf = (c: string | null, z: string | null) =>
     options.find(v => (colorsList.length === 0 || v.color === c) && (v.size ?? null) === z)?.stock_quantity ?? 0;
 
@@ -197,7 +199,7 @@ export default function ProductScreen() {
               />
             ) : (
               <View style={styles.placeholder}>
-                <Text style={styles.placeholderMark}>👕</Text>
+                <Shirt size={56} color={colors.textMuted} strokeWidth={1.4} />
               </View>
             )}
           </View>
@@ -211,7 +213,7 @@ export default function ProductScreen() {
           )}
 
           <Pressable style={styles.back} onPress={() => router.back()} hitSlop={8}>
-            <Text style={styles.backMark}>→</Text>
+            <ArrowRight size={21} strokeWidth={2} color={colors.text} />
           </Pressable>
 
           <Pressable
@@ -220,11 +222,11 @@ export default function ProductScreen() {
             accessibilityRole="button"
             accessibilityLabel={saved ? 'لابردن لە دڵخوازەکان' : 'زیادکردن بۆ دڵخوازەکان'}
           >
-            <Text style={[styles.heartMark, saved && styles.heartMarkOn]}>{saved ? '♥' : '♡'}</Text>
+            <Heart size={21} strokeWidth={2} color={saved ? colors.brandDeep : colors.text} fill={saved ? colors.brandDeep : 'none'} />
           </Pressable>
 
           <Pressable style={styles.share} onPress={share} accessibilityRole="button" accessibilityLabel="هاوبەشکردن">
-            <Text style={styles.heartMark}>⤴</Text>
+            <Share2 size={20} strokeWidth={2} color={colors.text} />
           </Pressable>
 
           {discounted && (
@@ -242,13 +244,29 @@ export default function ProductScreen() {
             {discounted && <Text style={styles.wasPrice}>{formatIQD(product.price)}</Text>}
           </View>
 
-          {product.description_ku || product.description ? (
-            <Text style={styles.description}>
-              {product.description_ku || product.description}
+          <View
+            style={[
+              styles.pill,
+              soldOut ? styles.pillBad : lowStock ? styles.pillWarn : styles.pillGood,
+            ]}
+          >
+            <Text
+              style={[
+                styles.pillText,
+                { color: soldOut ? colors.danger : lowStock ? colors.sunnyText : colors.mintText },
+              ]}
+            >
+              {soldOut
+                ? 'تەواو بووە'
+                : lowStock
+                  ? `تەنیا ${chosen!.stock_quantity} دانە ماوە`
+                  : needsChoice
+                    ? 'ڕەنگ و قەبارە هەڵبژێرە'
+                    : 'بەردەستە'}
             </Text>
-          ) : null}
+          </View>
 
-          {colorsList.length > 1 || (colorsList.length === 1 && sizesList.length === 0) ? (
+          {colorsList.length > 0 ? (
             <View style={styles.optionsBlock}>
               <Eyebrow>ڕەنگ{color ? `: ${color}` : ''}</Eyebrow>
 
@@ -281,7 +299,7 @@ export default function ProductScreen() {
             </View>
           ) : null}
 
-          {sizesList.length > 0 && options.length > 1 ? (
+          {sizesList.length > 0 ? (
             <View style={styles.optionsBlock}>
               <Eyebrow>قەبارە</Eyebrow>
 
@@ -305,17 +323,23 @@ export default function ProductScreen() {
                 })}
               </View>
 
-              {chosen ? (
-                <Text style={[styles.stockLine, chosen.stock_quantity <= 0 && { color: colors.danger }, lowStock && { color: colors.sunnyText }]}>
-                  {chosen.stock_quantity <= 0
-                    ? 'ئەم قەبارەیە تەواو بووە'
-                    : lowStock
-                      ? `تەنیا ${chosen.stock_quantity} دانە ماوە`
-                      : 'بەردەستە'}
-                </Text>
-              ) : null}
             </View>
           ) : null}
+
+          <View style={styles.details}>
+            <Text style={styles.detailsTitle}>وردەکاری بەرهەم</Text>
+
+            {product.description_ku || product.description ? (
+              <Text style={styles.description}>{product.description_ku || product.description}</Text>
+            ) : null}
+
+            <View style={styles.facts}>
+              <Fact label="بۆ کێ" value={product.gender === 1 ? 'کوڕ' : product.gender === 2 ? 'کچ' : 'کوڕ و کچ'} />
+              {colorsList.length > 0 ? <Fact label="ڕەنگەکان" value={colorsList.join('، ')} /> : null}
+              {sizesAll.length > 0 ? <Fact label="قەبارەکان" value={sizesAll.join('، ')} /> : null}
+              {product.sku ? <Fact label="کۆدی بەرهەم" value={product.sku} ltr /> : null}
+            </View>
+          </View>
 
           <ReviewsBlock
             productId={product.id}
@@ -350,7 +374,6 @@ export default function ProductScreen() {
         <View style={styles.footerPrice}>
           <Text style={styles.footerLabel}>نرخ</Text>
           <Text style={styles.footerValue}>{formatIQD(price)}</Text>
-          {lowStock ? <Text style={styles.footerLow}>تەنیا {chosen!.stock_quantity} دانە ماوە</Text> : null}
         </View>
 
         <Pressable
@@ -378,6 +401,17 @@ export default function ProductScreen() {
           </Text>
         </Pressable>
       </View>
+    </View>
+  );
+}
+
+function Fact({ label, value, ltr }: { label: string; value: string; ltr?: boolean }) {
+  return (
+    <View style={styles.fact}>
+      <Text style={styles.factLabel}>{label}</Text>
+      <Text style={styles.factValue} numberOfLines={2}>
+        {ltr ? `\u200E${value}` : value}
+      </Text>
     </View>
   );
 }
@@ -537,7 +571,6 @@ const styles = StyleSheet.create({
 
   media: { width: '100%', aspectRatio: 1 },
   image: { width: '100%', height: '100%' },
-  placeholderMark: { fontSize: 56 },
 
   back: {
     position: 'absolute',
@@ -565,8 +598,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...shadow.card,
   },
-  heartMark: { fontSize: 20, color: colors.textMuted, lineHeight: 26 },
-  heartMarkOn: { color: colors.brandDeep },
 
   badge: {
     position: 'absolute',
@@ -750,4 +781,40 @@ const styles = StyleSheet.create({
   related: { paddingVertical: spacing.xl, gap: spacing.md, backgroundColor: colors.background },
   relatedTitle: { ...typography.title, color: colors.text, textAlign: 'right', paddingHorizontal: spacing.xl },
   relatedList: { paddingHorizontal: spacing.lg, gap: spacing.md },
+
+  pill: {
+    alignSelf: 'flex-end',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    marginTop: spacing.xs,
+  },
+  pillGood: { backgroundColor: colors.mintSoft, borderColor: '#C6F2E3' },
+  pillWarn: { backgroundColor: colors.sunnySoft, borderColor: colors.sunnyLine },
+  pillBad: { backgroundColor: colors.dangerSoft, borderColor: '#FECDD3' },
+  pillText: { ...typography.small, fontFamily: fonts.bold },
+
+  details: {
+    marginTop: spacing.xl,
+    gap: spacing.sm,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  detailsTitle: { ...typography.title, color: colors.text, textAlign: 'right' },
+  facts: { gap: 2 },
+  fact: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  factLabel: { ...typography.small, color: colors.textMuted },
+  factValue: { ...typography.small, color: colors.text, fontFamily: fonts.bold, flexShrink: 1, textAlign: 'left', writingDirection: 'rtl' },
 });

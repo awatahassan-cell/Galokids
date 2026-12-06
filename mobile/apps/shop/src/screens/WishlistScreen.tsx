@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Heart, Shirt } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -81,7 +82,7 @@ export default function WishlistScreen() {
 
       {wishlist.count === 0 ? (
         <Empty
-          mark="♥"
+          icon={<Heart size={34} color={colors.brandDeep} />}
           title="هێشتا هیچ دڵخوازێک نییە"
           body="لەسەر هەر بەرهەمێک دڵەکە دابگرە بۆ ئەوەی لێرە پاشەکەوت بکرێت."
           action={{ label: 'بڕۆ بۆ فرۆشگا', onPress: () => router.replace('/') }}
@@ -114,7 +115,7 @@ export default function WishlistScreen() {
                         contentFit="cover"
                       />
                     ) : (
-                      <Text style={styles.thumbMark}>👕</Text>
+                      <Shirt size={26} color={colors.textMuted} />
                     )}
                   </MediaWash>
 

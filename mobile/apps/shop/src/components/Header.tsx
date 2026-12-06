@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Image } from 'expo-image';
+import { X } from 'lucide-react-native';
 import {
   Animated,
   Easing,
@@ -205,7 +206,7 @@ export function Drawer({
       >
         <View style={styles.panelHead}>
           <Pressable style={styles.close} onPress={onClose} hitSlop={8}>
-            <Text style={styles.closeMark}>✕</Text>
+            <X size={20} color={colors.text} />
           </Pressable>
 
           <View style={styles.panelBrand}>

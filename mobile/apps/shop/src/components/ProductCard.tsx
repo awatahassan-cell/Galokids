@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { Heart, Plus, Shirt } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { effectivePrice, formatIQD, type Product } from '@galokids/core';
 import { MediaWash } from '@/components/ui';
@@ -44,7 +45,7 @@ export function ProductCard({ product, onPress }: { product: Product; onPress: (
             transition={160}
           />
         ) : (
-          <Text style={styles.placeholderMark}>👕</Text>
+          <Shirt size={34} color={colors.textMuted} strokeWidth={1.6} />
         )}
 
         {!inStock ? (
@@ -66,7 +67,7 @@ export function ProductCard({ product, onPress }: { product: Product; onPress: (
           accessibilityRole="button"
           accessibilityLabel={saved ? 'لابردن لە دڵخوازەکان' : 'زیادکردن بۆ دڵخوازەکان'}
         >
-          <Text style={[styles.heartMark, saved && styles.heartMarkOn]}>{saved ? '♥' : '♡'}</Text>
+          <Heart size={19} strokeWidth={2} color={saved ? colors.brandDeep : colors.textMuted} fill={saved ? colors.brandDeep : 'none'} />
         </Pressable>
       </MediaWash>
 
@@ -89,7 +90,8 @@ export function ProductCard({ product, onPress }: { product: Product; onPress: (
           accessibilityRole="button"
           accessibilityLabel="زیادکردن بۆ سەبەتە"
         >
-          <Text style={styles.addText}>{inStock ? '+ بۆ سەبەتە' : 'تەواو بووە'}</Text>
+          {inStock ? <Plus size={16} color="#fff" strokeWidth={2.5} /> : null}
+          <Text style={styles.addText}>{inStock ? 'بۆ سەبەتە' : 'تەواو بووە'}</Text>
         </Pressable>
       </View>
     </Pressable>
@@ -134,8 +136,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: spacing.sm,
     insetInlineEnd: spacing.sm,
-    width: 34,
-    height: 34,
+    width: 40,
+    height: 40,
     borderRadius: radius.pill,
     backgroundColor: 'rgba(255,255,255,0.95)',
     alignItems: 'center',
@@ -157,13 +159,15 @@ const styles = StyleSheet.create({
 
   add: {
     marginTop: spacing.sm,
-    minHeight: 38,
+    minHeight: 44,
     borderRadius: radius.md,
     backgroundColor: colors.ink,
+    flexDirection: 'row-reverse',
+    gap: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },
   addOff: { backgroundColor: colors.borderStrong },
-  addPressed: { transform: [{ scale: 0.97 }] },
+  addPressed: { opacity: 0.85 },
   addText: { ...typography.small, color: '#fff', fontFamily: fonts.bold },
 });

@@ -6,6 +6,7 @@ import { catalogue, type Category, type Product } from '@galokids/core';
 import { Drawer, Header } from '@/components/Header';
 import { ProductCard } from '@/components/ProductCard';
 import { activeFilterCount, FilterSheet, NO_FILTERS, SORTS, type ShopFilters } from '@/components/FilterSheet';
+import { KidsIcon } from '@/components/KidsIcon';
 import { Empty, Loading, PageWash, Problem, TabBar } from '@/components/ui';
 import { colors, fonts, radius, shadow, spacing, TOUCH_TARGET, typography } from '@/theme';
 
@@ -127,7 +128,7 @@ export default function ProductsScreen() {
       </Pressable>
 
       <View style={styles.searchWrap}>
-        <Text style={styles.searchMark}>⌕</Text>
+        <KidsIcon name="search" size={19} color={colors.textMuted} />
         <TextInput
           style={styles.search}
           placeholder="گەڕان بۆ پۆشاک، جانتا…"
@@ -205,7 +206,7 @@ export default function ProductsScreen() {
           }}
           ListEmptyComponent={
             <Empty
-              mark="🔍"
+              icon={<KidsIcon name="search" size={34} color={colors.textMuted} />}
               title="هیچ بەرهەمێک نەدۆزرایەوە"
               body="ناوێکی تر تاقی بکەرەوە، یان بەشێکی تر هەڵبژێرە."
             />

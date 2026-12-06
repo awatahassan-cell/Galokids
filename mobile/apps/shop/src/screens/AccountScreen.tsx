@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { KidsIcon, type KidsIconName } from '@/components/KidsIcon';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Alert, displayPhone } from '@galokids/core';
@@ -42,7 +43,7 @@ export default function AccountScreen() {
         <View style={styles.identity}>
           {user ? (
             <View style={styles.avatar}>
-              <Text style={styles.avatarMark}>👤</Text>
+              <KidsIcon name="user" size={34} color={colors.textMuted} />
             </View>
           ) : (
             <Image
@@ -77,25 +78,25 @@ export default function AccountScreen() {
 
         <View style={styles.menu}>
           <Item
-            icon="📦"
+            icon="box"
             label="داواکارییەکانم"
             hint={user ? undefined : 'پێویستی بە چوونەژوورەوە هەیە'}
             onPress={() => router.push('/orders')}
           />
           <Item
-            icon="🔎"
+            icon="search"
             label="شوێنکەوتنی داواکاری"
             hint="بە ژمارەی داواکاری — بەبێ هەژمار"
             onPress={() => router.push('/track')}
           />
           <Item
-            icon="♡"
+            icon="heart"
             label="دڵخوازەکان"
             badge={wishlist.count || undefined}
             onPress={() => router.replace('/wishlist')}
           />
           <Item
-            icon="🧺"
+            icon="basket"
             label="سەبەتە"
             badge={basket.itemCount || undefined}
             onPress={() => router.replace('/basket')}
@@ -125,7 +126,7 @@ function Item({
   badge,
   onPress,
 }: {
-  icon: string;
+  icon: KidsIconName;
   label: string;
   hint?: string;
   badge?: number;
@@ -146,7 +147,7 @@ function Item({
         </View>
       ) : null}
 
-      <Text style={styles.itemIcon}>{icon}</Text>
+      <KidsIcon name={icon} size={22} color={colors.textMuted} />
     </Pressable>
   );
 }

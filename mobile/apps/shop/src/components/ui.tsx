@@ -272,11 +272,14 @@ export function Problem({ error, onRetry }: { error: unknown; onRetry?: () => vo
 
 export function Empty({
   mark = '🗂️',
+  icon,
   title,
   body,
   action,
 }: {
   mark?: string;
+  /** A vector icon, preferred over `mark` (emoji look different on every phone). */
+  icon?: ReactNode;
   title: string;
   body?: string;
   action?: { label: string; onPress: () => void };
@@ -284,7 +287,7 @@ export function Empty({
   return (
     <View style={styles.centre}>
       <View style={styles.markRing}>
-        <Text style={styles.mark}>{mark}</Text>
+        {icon ?? <Text style={styles.mark}>{mark}</Text>}
       </View>
 
       <Text style={styles.centreTitle}>{title}</Text>
@@ -569,7 +572,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     maxWidth: 300,
   },
-  centreAction: { marginTop: spacing.md, alignSelf: 'stretch', maxWidth: 280 },
+  centreAction: { marginTop: spacing.md, alignSelf: 'center', width: '100%', maxWidth: 280 },
 
   pill: {
     paddingHorizontal: spacing.md,

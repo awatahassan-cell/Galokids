@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Check, ChevronDown } from 'lucide-react-native';
 import { colors, fonts, radius, spacing, TOUCH_TARGET, typography } from '@/theme';
 
 export interface SelectOption {
@@ -41,7 +42,7 @@ export function Select({
         accessibilityRole="button"
         accessibilityLabel={title}
       >
-        <Text style={styles.chevron}>⌄</Text>
+        <ChevronDown size={20} color={colors.textMuted} />
         <Text style={[styles.value, !current && styles.placeholder]} numberOfLines={1}>
           {current?.label ?? placeholder}
         </Text>
@@ -66,7 +67,7 @@ export function Select({
                     }}
                     accessibilityState={{ selected: active }}
                   >
-                    {active ? <Text style={styles.tick}>✓</Text> : <View />}
+                    {active ? <Check size={18} color={colors.brandText} /> : <View />}
                     <Text style={[styles.optionText, active && styles.optionTextOn]}>{option.label}</Text>
                   </Pressable>
                 );

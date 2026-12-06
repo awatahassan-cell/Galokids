@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { KeyRound, ShoppingBag } from 'lucide-react-native';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatDateTime, formatIQD, orders, type Order } from '@galokids/core';
@@ -56,7 +57,7 @@ export default function MyOrdersScreen() {
         <Header title="داواکارییەکانم" />
 
         <Empty
-          mark="🔑"
+          icon={<KeyRound size={34} color={colors.textMuted} />}
           title="بۆ بینینی داواکارییەکانت بچۆ ژوورەوە"
           body="یان ئەگەر بەبێ هەژمار داوات کردووە، بە ژمارەی داواکاری شوێنی بکەوە."
           action={{
@@ -105,7 +106,7 @@ export default function MyOrdersScreen() {
           }}
           ListEmptyComponent={
             <Empty
-              mark="🛍️"
+              icon={<ShoppingBag size={34} color={colors.textMuted} />}
               title="هێشتا هیچ داواکارییەک نییە"
               body="هەرچی داوا بکەیت لێرە دەردەکەوێت."
               action={{ label: 'بڕۆ بۆ فرۆشگا', onPress: () => router.replace('/') }}

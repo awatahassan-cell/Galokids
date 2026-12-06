@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { KidsIcon } from '@/components/KidsIcon';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { catalogue, shop, type Category, type Product } from '@galokids/core';
@@ -100,7 +101,7 @@ export default function HomeScreen() {
           }
         >
           <Pressable style={styles.search} onPress={() => router.replace('/products')}>
-            <Text style={styles.searchMark}>⌕</Text>
+            <KidsIcon name="search" size={19} color={colors.textMuted} />
             <Text style={styles.searchText}>گەڕان بۆ پۆشاک، جانتا…</Text>
           </Pressable>
 

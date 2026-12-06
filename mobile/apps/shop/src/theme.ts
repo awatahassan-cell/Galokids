@@ -91,14 +91,14 @@ export const typography = {
   display: { fontSize: 25, fontFamily: fonts.bold, lineHeight: 36 },
   title: { fontSize: 18, fontFamily: fonts.bold, lineHeight: 28 },
   heading: { fontSize: 15, fontFamily: fonts.semibold, lineHeight: 24 },
-  body: { fontSize: 14, fontFamily: fonts.medium, lineHeight: 23 },
-  small: { fontSize: 12.5, fontFamily: fonts.medium, lineHeight: 20 },
+  body: { fontSize: 15, fontFamily: fonts.medium, lineHeight: 24 },
+  small: { fontSize: 13.5, fontFamily: fonts.medium, lineHeight: 21 },
   /**
    * The website's smallest label, used on badges and tab captions. Arabic
    * script needs more line height than Latin at the same size or the
    * descenders of a word like "داواکاری" are clipped.
    */
-  tiny: { fontSize: 10.5, fontFamily: fonts.semibold, lineHeight: 17 },
+  tiny: { fontSize: 12, fontFamily: fonts.semibold, lineHeight: 19 },
   /** Prices and totals. */
   price: { fontSize: 15, fontFamily: fonts.bold, lineHeight: 24 },
   mono: { fontFamily: 'monospace' as const },

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Shirt, ShoppingBasket, Truck, X } from 'lucide-react-native';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { TextInput } from '@/components/TextInput';
 import { Image } from 'expo-image';
@@ -251,7 +252,7 @@ export default function BasketScreen() {
       <View style={styles.screen}>
         <PageWash />
         <Empty
-          mark="🧺"
+          icon={<ShoppingBasket size={34} color={colors.textMuted} />}
           title="سەبەتەکەت بەتاڵە"
           body="بەرهەمێک هەڵبژێرە بۆ ئەوەی لێرە دەربکەوێت."
           action={{ label: 'بڕۆ بۆ فرۆشگا', onPress: () => router.replace('/') }}
@@ -300,9 +301,12 @@ export default function BasketScreen() {
 
               {missingForFree > 0 && (
                 <View style={styles.freeBox}>
-                  <Text style={styles.freeText}>
-                    🎉 {formatIQD(missingForFree)} ماوە بۆ گەیاندنی بێ بەرامبەر
-                  </Text>
+                  <View style={styles.freeHead}>
+                    <Text style={styles.freeText}>
+                      {formatIQD(missingForFree)} ماوە بۆ گەیاندنی بێ بەرامبەر
+                    </Text>
+                    <Truck size={18} color={colors.sunnyText} />
+                  </View>
                   <View style={styles.freeTrack}>
                     <View
                       style={[
@@ -322,7 +326,7 @@ export default function BasketScreen() {
                   <View style={styles.couponTag}>
                     <Text style={styles.sumLabel}>داشکاندن ({coupon.code})</Text>
                     <Pressable onPress={() => setCoupon(null)} hitSlop={8} accessibilityLabel="لابردنی کۆد">
-                      <Text style={styles.couponX}>✕</Text>
+                      <X size={16} color={colors.textMuted} />
                     </Pressable>
                   </View>
                 </View>
@@ -411,7 +415,7 @@ export default function BasketScreen() {
               </View>
             ) : (
               <View style={styles.guest}>
-                <Text style={styles.guestTitle}>🔑 بۆ تەواوکردنی داواکاری بچۆ ژوورەوە</Text>
+                <Text style={styles.guestTitle}>بۆ تەواوکردنی داواکاری بچۆ ژوورەوە</Text>
                 <Text style={styles.guestBody}>
                   کۆدێک بۆ ژمارەی مۆبایلەکەت دەنێرین. سەبەتەکەت وەک خۆی دەمێنێتەوە.
                 </Text>
@@ -419,7 +423,7 @@ export default function BasketScreen() {
             )}
 
             <Pressable style={styles.keepLooking} onPress={() => router.replace('/products')}>
-              <Text style={styles.keepLookingText}>بەردەوامبە بە کڕین ←</Text>
+              <Text style={styles.keepLookingText}>بەردەوامبە بە کڕین</Text>
             </Pressable>
           </View>
         }
@@ -503,7 +507,7 @@ function Line({
           {line.imageUrl ? (
             <Image source={{ uri: line.imageUrl }} style={styles.thumbImage} contentFit="cover" />
           ) : (
-            <Text style={styles.thumbMark}>👕</Text>
+            <Shirt size={24} color={colors.textMuted} />
           )}
         </MediaWash>
       </Pressable>
@@ -535,7 +539,7 @@ function Line({
 
           {atLimit ? <Text style={styles.limitNote}>تەنیا {line.stock} دانە ماوە</Text> : null}
 
-          <Pressable style={styles.remove} onPress={() => onRemove(line.key)} hitSlop={8}>
+          <Pressable style={styles.remove} onPress={() => onRemove(line.key)} hitSlop={12}>
             <Text style={styles.removeText}>سڕینەوە</Text>
           </Pressable>
         </View>
@@ -591,8 +595,8 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   step: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     alignItems: 'center',
@@ -649,7 +653,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.xs,
   },
-  freeText: { ...typography.small, color: colors.text, textAlign: 'right' },
+  freeHead: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
+  freeText: { ...typography.small, color: colors.text, textAlign: 'right', flex: 1 },
   freeTrack: { height: 8, borderRadius: radius.pill, backgroundColor: colors.sunnyLine, overflow: 'hidden' },
   freeFill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.mint },
   sumRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
