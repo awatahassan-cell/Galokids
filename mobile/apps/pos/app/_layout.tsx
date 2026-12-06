@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Slot } from 'expo-router';
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
@@ -64,7 +64,13 @@ function Gate() {
   const { user, loading } = useSession();
 
   if (loading) return <Splash />;
-  if (!user) return <SignInScreen />;
+  if (!user) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom', 'left', 'right']}>
+        <SignInScreen />
+      </SafeAreaView>
+    );
+  }
 
   // Sync only runs once somebody is signed in: there is nothing to ask the
   // server without a token, and the retry timer would spend the battery of a
@@ -114,9 +120,14 @@ function Backdrop({ children, padded }: { children: React.ReactNode; padded?: bo
       colors={['#D2E0F2', '#E8EEF8', '#DFE9F5']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={{ flex: 1, padding: padded ? 24 : 0 }}
+      style={{ flex: 1 }}
     >
-      {children}
+      <SafeAreaView
+        style={{ flex: 1, padding: padded ? 24 : 0 }}
+        edges={['top', 'bottom', 'left', 'right']}
+      >
+        {children}
+      </SafeAreaView>
     </LinearGradient>
   );
 }
